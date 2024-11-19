@@ -15,3 +15,4 @@ The puzzle runner is started with:
 cargo run --release -- 1
 ```
 
+To run on a different data file, use the `-f` CLI option.
