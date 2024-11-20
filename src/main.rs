@@ -1,6 +1,6 @@
 use clap::Parser;
 use std::fs;
-use anyhow::{Context, Result};
+use anyhow::{anyhow, Context, Result};
 
 mod puzzles;
 
@@ -28,6 +28,7 @@ struct Args {
 }
 
 fn main() -> Result<()> {
+    // prepare
     let args = Args::parse();
     let data = read_data(args.day, args.test, args.verbose, args.file)
         .with_context(|| "failed to load data")?;
@@ -35,10 +36,15 @@ fn main() -> Result<()> {
         println!("Solving day {}", args.day);
     }
 
-    match args.day {
-        1 => day01::solve(data),
-        _ => eprintln!("not a valid day"),
-    }
+    // solve
+    let answer = match args.day {
+        1 => day01::solve(&data),
+        _ => Err(anyhow!("not a valid day: {}", args.day)),
+    };
+
+    // show answer
+    let answer = answer?;
+    println!("Answer: {}", answer);
     Ok(())
 }
 
