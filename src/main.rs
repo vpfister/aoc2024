@@ -1,6 +1,6 @@
+use anyhow::{anyhow, Context, Result};
 use clap::Parser;
 use std::fs;
-use anyhow::{anyhow, Context, Result};
 
 mod puzzles;
 
@@ -13,6 +13,10 @@ struct Args {
     /// The day of the puzzle
     // #[arg(short, long)]
     day: i32,
+
+    /// The day of the puzzle
+    #[arg(short, long, default_value_t = 2023)]
+    year: i32,
 
     /// Whether to run the puzzle in test mode
     #[arg(short, long)]
@@ -30,16 +34,18 @@ struct Args {
 fn main() -> Result<()> {
     // prepare
     let args = Args::parse();
-    let data = read_data(args.day, args.test, args.verbose, args.file)
-        .with_context(|| "failed to load data")?;
+    let data = read_data(&args).with_context(|| "failed to load data")?;
     if args.verbose {
-        println!("Solving day {}", args.day);
+        println!("Solving day {} of year {}", args.day, args.year);
     }
 
     // solve
-    let answer = match args.day {
-        1 => day01::solve(&data),
-        _ => Err(anyhow!("not a valid day: {}", args.day)),
+    let answer = match args.year {
+        2023 => match args.day {
+            1 => day01::solve(&data),
+            _ => Err(anyhow!("not a valid day: {}", args.day)),
+        },
+        _ => Err(anyhow!("not a valid year: {}", args.year)),
     };
 
     // show answer
@@ -49,25 +55,28 @@ fn main() -> Result<()> {
 }
 
 /// Reads the data from a file in the `data` directory
-fn read_data(day: i32, is_test: bool, is_verbose: bool, path: Option<String>) -> Result<String> {
-    if is_verbose && is_test {
+fn read_data(args: &Args) -> Result<String> {
+    if args.verbose && args.test {
         println!("Running in test mode");
     }
-    let path = match path {
-        Some(p) => p,
-        None => match is_test {
-            true => format!("data/day_{:02}_test_input.txt", day),
-            false => format!("data/day_{:02}_input.txt", day)
-        }
+    let path = match &args.file {
+        Some(file) => file.clone(),
+        None => match &args.test {
+            true => format!(
+                "data/year_{:04}/day_{:02}_test_input.txt",
+                args.year, args.day
+            ),
+            false => format!("data/year_{:04}/day_{:02}_input.txt", args.year, args.day),
+        },
     };
 
-    if is_verbose {
+    if args.verbose {
         println!("Using data from file: {}", &path);
     }
 
-    let data = fs::read_to_string(&path)
-        .with_context(|| format!("cannot read file `{}`", &path))?;
-    if is_verbose {
+    let data =
+        fs::read_to_string(&path).with_context(|| format!("cannot read file `{}`", &path))?;
+    if args.verbose {
         println!("Input contains {} characters", data.len());
     }
     Ok(data)
