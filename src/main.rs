@@ -2,7 +2,7 @@ use anyhow::{anyhow, Context, Result};
 use clap::Parser;
 use std::fs;
 
-mod puzzle2024;
+mod puzzles2024;
 mod puzzles2023;
 
 #[derive(Parser, Debug)]
@@ -10,12 +10,15 @@ mod puzzles2023;
 /// Arguments for the puzzle solver
 struct Args {
     /// The day of the puzzle
-    // #[arg(short, long)]
-    day: i32,
+    day: u32,
+
+    /// The day of the puzzle
+    #[arg(short, long, default_value_t = 1)]
+    part: u32,
 
     /// The day of the puzzle
     #[arg(short, long, default_value_t = 2024)]
-    year: i32,
+    year: u32,
 
     /// Whether to run the puzzle in test mode
     #[arg(short, long)]
@@ -30,22 +33,38 @@ struct Args {
     file: Option<String>,
 }
 
+enum Part {
+    Part1,
+    Part2,
+}
+
 fn main() -> Result<()> {
     // prepare
     let args = Args::parse();
     let data = read_data(&args).with_context(|| "failed to load data")?;
+    let part = match args.part {
+        1 => Ok(Part::Part1),
+        2 => Ok(Part::Part2),
+        _ => Err(anyhow!("invalid part {}", args.part)),
+    }?;
     if args.verbose {
-        println!("Solving day {} of year {}", args.day, args.year);
+        println!("Solving day {} of year {} (part {})", args.day, args.year, args.part);
     }
 
     // solve
     let answer = match args.year {
         2023 => match args.day {
-            1 => puzzles2023::day01::solve(&data),
+            1 => match part {
+                Part::Part1 => puzzles2023::day01::solve(&data),
+                _ => return Err(anyhow!("invalid part {}", args.part)),
+            },
             _ => Err(anyhow!("not a valid day in {}: {}", args.year, args.day)),
         },
         2024 => match args.day {
-            1 => puzzle2024::day01::solve(&data),
+            1 => match part {
+                Part::Part1 => puzzles2024::day01::solve(&data),
+                Part::Part2 => puzzles2024::day01::solve2(&data),
+            },
             _ => Err(anyhow!("not a valid day in {}: {}", args.year, args.day)),
         },
         _ => Err(anyhow!("not a valid year: {}", args.year)),
