@@ -2,9 +2,8 @@ use anyhow::{anyhow, Context, Result};
 use clap::Parser;
 use std::fs;
 
-mod puzzles;
-
-use crate::puzzles::*;
+mod puzzle2024;
+mod puzzles2023;
 
 #[derive(Parser, Debug)]
 #[command(version, about, long_about = None)]
@@ -15,7 +14,7 @@ struct Args {
     day: i32,
 
     /// The day of the puzzle
-    #[arg(short, long, default_value_t = 2023)]
+    #[arg(short, long, default_value_t = 2024)]
     year: i32,
 
     /// Whether to run the puzzle in test mode
@@ -42,8 +41,12 @@ fn main() -> Result<()> {
     // solve
     let answer = match args.year {
         2023 => match args.day {
-            1 => day01::solve(&data),
-            _ => Err(anyhow!("not a valid day: {}", args.day)),
+            1 => puzzles2023::day01::solve(&data),
+            _ => Err(anyhow!("not a valid day in {}: {}", args.year, args.day)),
+        },
+        2024 => match args.day {
+            1 => puzzle2024::day01::solve(&data),
+            _ => Err(anyhow!("not a valid day in {}: {}", args.year, args.day)),
         },
         _ => Err(anyhow!("not a valid year: {}", args.year)),
     };
