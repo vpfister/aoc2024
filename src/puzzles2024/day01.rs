@@ -50,25 +50,22 @@ pub fn solve2(data: &str) -> Result<String> {
 
 #[cfg(test)]
 mod tests {
+    use std::fs;
     use super::*;
 
-    static DATA: &'static str = r"3   4
-4   3
-2   5
-1   3
-3   9
-3   3";
-
+    static TEST_FILE: &'static str = "data/year_2024/day_01_test_input.txt";
 
     #[test]
     fn test() {
-        let actual: u32 = solve(DATA).unwrap().parse().unwrap();
+        let data= fs::read_to_string(TEST_FILE).unwrap();
+        let actual: u32 = solve(data.as_str()).unwrap().parse().unwrap();
         assert_eq!(actual, 11);
     }
 
     #[test]
     fn test_part2() {
-        let actual: u32 = solve2(DATA).unwrap().parse().unwrap();
+        let data= fs::read_to_string(TEST_FILE).unwrap();
+        let actual: u32 = solve2(data.as_str()).unwrap().parse().unwrap();
         assert_eq!(actual, 31);
     }
 }
