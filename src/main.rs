@@ -2,8 +2,8 @@ use anyhow::{anyhow, Context, Result};
 use clap::Parser;
 use std::fs;
 
-mod puzzles2024;
 mod puzzles2023;
+mod puzzles2024;
 
 #[derive(Parser, Debug)]
 #[command(version, about, long_about = None)]
@@ -48,7 +48,10 @@ fn main() -> Result<()> {
         _ => Err(anyhow!("invalid part {}", args.part)),
     }?;
     if args.verbose {
-        println!("Solving day {} of year {} (part {})", args.day, args.year, args.part);
+        println!(
+            "Solving day {} of year {} (part {})",
+            args.day, args.year, args.part
+        );
     }
 
     // solve
@@ -56,7 +59,14 @@ fn main() -> Result<()> {
         2023 => match args.day {
             1 => match part {
                 Part::Part1 => puzzles2023::day01::solve(&data),
-                _ => return Err(anyhow!("invalid part {}", args.part)),
+                _ => {
+                    return Err(anyhow!(
+                        "invalid part {} day {} of year {}",
+                        args.part,
+                        args.day,
+                        args.year
+                    ))
+                }
             },
             _ => Err(anyhow!("not a valid day in {}: {}", args.year, args.day)),
         },

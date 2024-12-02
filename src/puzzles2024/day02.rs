@@ -2,11 +2,11 @@ use anyhow::Result;
 use itertools::Itertools;
 
 /// Solution for day 02 - part 1
-pub fn solve(data: &str) -> Result<String> {
-    let count: usize = parse_reports(data)
+pub fn solve(data: &str) -> Result<i32> {
+    let count = parse_reports(data)
         .filter(|levels| are_levels_ok(levels))
         .count();
-    Ok(count.to_string())
+    Ok(count as i32)
 }
 
 /// parse the reports into an Iterator of Vec<i32>
@@ -63,11 +63,11 @@ fn skip_level(levels: &Vec<i32>, index: usize) -> Vec<i32> {
 }
 
 #[allow(unused_variables)]
-pub fn solve2(data: &str) -> Result<String> {
+pub fn solve2(data: &str) -> Result<i32> {
     let count: usize = parse_reports(data)
         .filter(|levels| are_levels_ok_with_tolerance(levels))
         .count();
-    Ok(count.to_string())
+    Ok(count as i32)
 }
 
 #[cfg(test)]
@@ -80,14 +80,14 @@ mod tests {
     #[test]
     fn test() {
         let data = fs::read_to_string(TEST_FILE).unwrap();
-        let actual: u32 = solve(data.as_str()).unwrap().parse().unwrap();
+        let actual = solve(data.as_str()).unwrap();
         assert_eq!(actual, 2);
     }
 
     #[test]
     fn test_part2() {
         let data = fs::read_to_string(TEST_FILE).unwrap();
-        let actual: u32 = solve2(data.as_str()).unwrap().parse().unwrap();
+        let actual = solve2(data.as_str()).unwrap();
         assert_eq!(actual, 4);
     }
 }
