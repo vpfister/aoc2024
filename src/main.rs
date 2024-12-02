@@ -65,6 +65,10 @@ fn main() -> Result<()> {
                 Part::Part1 => puzzles2023::day02::solve(&data),
                 Part::Part2 => puzzles2023::day02::solve2(&data),
             },
+            3 => match part {
+                Part::Part1 => puzzles2023::day03::solve(&data),
+                Part::Part2 => puzzles2023::day03::solve2(&data),
+            },
             _ => Err(anyhow!("not a valid day in {}: {}", args.year, args.day)),
         },
         2024 => match args.day {
