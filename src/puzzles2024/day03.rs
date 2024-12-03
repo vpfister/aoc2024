@@ -1,8 +1,14 @@
 use anyhow::Result;
+use regex::Regex;
 
 #[allow(unused_variables)]
 pub fn solve(data: &str) -> Result<i32> {
-    Ok(0)
+    let re = Regex::new(r"mul\((\d{1,3}),(\d{1,3})\)")?;
+    let mut res = 0;
+    for (_, [left, right]) in re.captures_iter(data).map(|c| c.extract()) {
+        res += left.parse::<i32>()? * right.parse::<i32>()?;
+    }
+    Ok(res)
 }
 
 #[allow(unused_variables)]
@@ -21,7 +27,7 @@ mod tests {
     fn test() {
         let data = fs::read_to_string(TEST_FILE).unwrap();
         let actual = solve(data.as_str()).unwrap();
-        assert_eq!(actual, 0);
+        assert_eq!(actual, 161);
     }
 
     #[test]
