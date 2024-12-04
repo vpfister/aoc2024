@@ -1,3 +1,5 @@
+extern crate core;
+
 use anyhow::{anyhow, Context, Result};
 use clap::Parser;
 use std::fs;

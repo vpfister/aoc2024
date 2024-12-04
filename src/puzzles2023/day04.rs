@@ -1,6 +1,8 @@
-use anyhow::{anyhow, Result};
+use anyhow::{anyhow, Error, Result};
 use itertools::Itertools;
 use std::cmp::PartialEq;
+use std::fmt::Debug;
+use std::str::FromStr;
 
 static EPS: f64 = 1e-7;
 static LOWER: f64 = 2e14;
@@ -13,11 +15,16 @@ pub fn solve(data: &str) -> Result<i32> {
 pub fn solve_with_bounds(data: &str, lower: f64, upper: f64) -> Result<i32> {
     let result = data
         .lines()
-        .filter_map(|line| Path::from_str(line).ok())
+        .filter_map(|line| Trajectory::<f64>::from_str(line).ok())
         .combinations_with_replacement(2)
-        .filter(|v| v[0] != v[1])
-        .map(|v| (v[0].clone(), v[1].clone()))
-        .filter(|(p0, p1)| intersect(p0, p1, lower, upper))
+        .filter_map(|v| {
+            if v[0] != v[1] {
+                if v[0].intersects_with(&v[1], lower, upper) {
+                    return Some(());
+                }
+            }
+            None
+        })
         .count();
     Ok(result as i32)
 }
@@ -27,114 +34,148 @@ pub fn solve2(data: &str) -> Result<i32> {
     Ok(0)
 }
 
-#[derive(Clone, Debug)]
-struct Path {
-    x: f64,
-    y: f64,
-    z: f64,
-    vx: f64,
-    vy: f64,
-    vz: f64,
+#[derive(Debug, PartialEq, Clone)]
+struct Location<T> {
+    x: T,
+    y: T,
+    z: T,
 }
 
-impl Path {
-    fn from_str(s: &str) -> Result<Path> {
-        let (position, velocity) = s.split_once("@").unwrap();
-        let (x, y, z) = parse_point(position)?;
-        let (vx, vy, vz) = parse_point(velocity)?;
-        Ok(Path {
-            x,
-            y,
-            z,
-            vx,
-            vy,
-            vz,
+impl<T> FromStr for Location<T>
+where
+    T: num::Num + FromStr + Clone,
+    <T as FromStr>::Err: Debug,
+{
+    type Err = Error;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        let values = parse_values_xyz::<T>(s)?;
+        Ok(Location {
+            x: values[0].clone(),
+            y: values[1].clone(),
+            z: values[2].clone(),
         })
     }
 }
 
-impl PartialEq for Path {
-    fn eq(&self, other: &Self) -> bool {
-        self.x == other.x
-            && self.y == other.y
-            && self.z == other.z
-            && self.vx == other.vx
-            && self.vy == other.vy
-            && self.vz == other.vz
+fn parse_values_xyz<T>(s: &str) -> Result<Vec<T>>
+where
+    T: FromStr + Clone,
+    <T as FromStr>::Err: Debug,
+{
+    let values = s
+        .split(',')
+        .map(|v| {
+            v.trim()
+                .parse::<T>()
+                .or_else(|err| Err(anyhow!("Error parsing '{s}' ({:?})", err)))
+        })
+        .collect::<Result<Vec<T>>>()?;
+    if values.len() != 3 {
+        return Err(anyhow!("incorrect value count: {:?}", values.len()));
+    }
+    Ok(values)
+}
+
+#[derive(Debug, PartialEq, Clone)]
+struct Velocity<T> {
+    x: T,
+    y: T,
+    z: T,
+}
+
+impl<T> FromStr for Velocity<T>
+where
+    T: FromStr + Clone,
+    <T as FromStr>::Err: Debug,
+{
+    type Err = Error;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        let values = parse_values_xyz::<T>(s)?;
+        Ok(Velocity {
+            x: values[0].clone(),
+            y: values[1].clone(),
+            z: values[2].clone(),
+        })
     }
 }
 
-fn parse_point(s: &str) -> Result<(f64, f64, f64)> {
-    // println!("parse_point: {}", s);
-    let mut position = s.split(',').map(|v| v.trim().parse::<f64>().unwrap());
-    let x = position.next().ok_or(anyhow!("Bad format"))?;
-    let y = position.next().ok_or(anyhow!("Bad format"))?;
-    let z = position.next().ok_or(anyhow!("Bad format"))?;
-    Ok((x, y, z))
+#[derive(Debug, PartialEq, Clone)]
+struct Trajectory<T> {
+    location: Location<T>,
+    velocity: Velocity<T>,
 }
 
-fn intersect(p0: &Path, p1: &Path, lower: f64, upper: f64) -> bool {
-    if let Some((x, y)) = calc_intersection(
-        p0.x,
-        p0.y,
-        p0.vx,
-        p0.vy,
-        p1.x,
-        p1.y,
-        p1.vx,
-        p1.vy,
-        0.5 * (lower + upper),
-    ) {
-        if x < lower || y < lower || x > upper || y > upper {
-            // println!(
-            //     "out of bounds: x = {}, y = {}, p0 = {:?}, p1 = {:?}",
-            //     x, y, p0, p1
-            // );
-            return false;
-        }
-
-        if ((x - p0.x) * p0.vx < -EPS)
-            || ((y - p0.y) * p0.vy < -EPS)
-            || ((x - p1.x) * p1.vx < -EPS)
-            || ((y - p1.y) * p1.vy < -EPS)
-        {
-            // println!("intersects in past: p0 = {:?}, p1 = {:?}", p0, p1);
-            return false;
-        }
-    } else {
-        // println!("no intersection: p0 = {:?}, p1 = {:?}", p0, p1);
-        return false;
+impl Trajectory<f64> {
+    fn intersects_with(&self, other: &Trajectory<f64>, lower: f64, upper: f64) -> bool {
+        Self::intersect(self, other, lower, upper)
     }
 
-    true
-}
+    fn intersect(p0: &Trajectory<f64>, p1: &Trajectory<f64>, lower: f64, upper: f64) -> bool {
+        if let Some(location) = p0.calc_intersection_with(p1, 0.5 * (lower + upper)) {
+            if location.x < lower || location.y < lower || location.x > upper || location.y > upper
+            {
+                return false; // outside region
+            }
 
-fn calc_intersection(
-    x0: f64,
-    y0: f64,
-    vx0: f64,
-    vy0: f64,
-    x1: f64,
-    y1: f64,
-    vx1: f64,
-    vy1: f64,
-    default: f64,
-) -> Option<(f64, f64)> {
-    let d = vx1 * vy0 - vx0 * vy1;
-    let mut x = vx1 * vy0 * x0 - vx0 * vy1 * x1 - vx1 * vx0 * y0 + vx0 * vx1 * y1;
-    let mut y = vy1 * vy0 * x0 - vy0 * vy1 * x1 - vy1 * vx0 * y0 + vy0 * vx1 * y1;
-    if d.abs() < EPS {
-        if x.abs() > EPS || y.abs() > EPS {
-            return None;
+            if ((location.x - p0.location.x) * p0.velocity.x < -EPS)
+                || ((location.y - p0.location.y) * p0.velocity.y < -EPS)
+                || ((location.x - p1.location.x) * p1.velocity.x < -EPS)
+                || ((location.y - p1.location.y) * p1.velocity.y < -EPS)
+            {
+                return false; // intersects in the past
+            }
         } else {
-            x = default;
-            y = default;
+            return false; // no intersection
         }
-    } else {
-        x /= d;
-        y /= d;
+
+        true
     }
-    Some((x, y))
+
+    fn calc_intersection_with(
+        &self,
+        other: &Trajectory<f64>,
+        default: f64,
+    ) -> Option<Location<f64>> {
+        let d = other.velocity.x * self.velocity.y - self.velocity.x * other.velocity.y;
+        let mut x = other.velocity.x * self.velocity.y * self.location.x
+            - self.velocity.x * other.velocity.y * other.location.x
+            - other.velocity.x * self.velocity.x * self.location.y
+            + self.velocity.x * other.velocity.x * other.location.y;
+        let mut y = other.velocity.y * self.velocity.y * self.location.x
+            - self.velocity.y * other.velocity.y * other.location.x
+            - other.velocity.y * self.velocity.x * self.location.y
+            + self.velocity.y * other.velocity.x * other.location.y;
+        if d.abs() < EPS {
+            if x.abs() > EPS || y.abs() > EPS {
+                return None;
+            } else {
+                x = default;
+                y = default;
+            }
+        } else {
+            x /= d;
+            y /= d;
+        }
+        Some(Location { x, y, z: 0. })
+    }
+}
+
+impl<T> FromStr for Trajectory<T>
+where
+    T: FromStr + Clone + num::Num,
+    <T as FromStr>::Err: Debug,
+{
+    type Err = Error;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        let (location, velocity) = s.split_once("@").ok_or(anyhow!("Bad format: {s}"))?;
+        Ok(Trajectory {
+            location: Location::from_str(location)?,
+            velocity: Velocity::from_str(velocity)?,
+        })
+    }
 }
 
 #[cfg(test)]
@@ -162,65 +203,73 @@ mod tests {
 
     #[test]
     fn test_calc_intersect() {
-        let (x, y) = calc_intersection(19., 13., -2., 1., 18., 19., -1., -1., 10.).unwrap();
-        assert!(approx_eq!(f64, x, 14.333, epsilon = 1e-3));
-        assert!(approx_eq!(f64, y, 15.333, epsilon = 1e-3));
+        let p0 = Trajectory::<f64>::from_str("19, 13, 30 @ -2, 1, -2").unwrap();
+        let p1 = Trajectory::<f64>::from_str("18, 19, 22 @ -1, -1, -2").unwrap();
+        let loc = p0.calc_intersection_with(&p1, 10.).unwrap();
+        assert!(approx_eq!(f64, loc.x, 14.333, epsilon = 1e-3));
+        assert!(approx_eq!(f64, loc.y, 15.333, epsilon = 1e-3));
     }
 
     #[test]
     fn test_calc_no_intersect() {
-        let actual = calc_intersection(18., 19., -1., -1., 20., 25., -2., -2., 10.);
+        let p0 = Trajectory::<f64>::from_str("18, 19, 22 @ -1, -1, -2").unwrap();
+        let p1 = Trajectory::<f64>::from_str("20, 25, 34 @ -2, -2, -4").unwrap();
+        let actual = p0.calc_intersection_with(&p1, 10.);
         assert!(actual.is_none());
     }
 
     #[rstest]
     #[case::intersects(
-        Path::from_str("19, 13, 30 @ -2, 1, -2").unwrap(),
-        Path::from_str("18, 19, 22 @ -1, -1, -2").unwrap(),
+        Trajectory::<f64>::from_str("19, 13, 30 @ -2, 1, -2").unwrap(),
+        Trajectory::<f64>::from_str("18, 19, 22 @ -1, -1, -2").unwrap(),
         true,
     )]
     #[case::intersects(
-        Path::from_str("19, 13, 30 @ -2, 1, -2").unwrap(),
-        Path::from_str("20, 25, 34 @ -2, -2, -4").unwrap(),
+        Trajectory::<f64>::from_str("19, 13, 30 @ -2, 1, -2").unwrap(),
+        Trajectory::<f64>::from_str("20, 25, 34 @ -2, -2, -4").unwrap(),
         true,
     )]
     #[case::outside(
-        Path::from_str("19, 13, 30 @ -2, 1, -2").unwrap(),
-        Path::from_str("12, 31, 28 @ -1, -2, -1").unwrap(),
+        Trajectory::<f64>::from_str("19, 13, 30 @ -2, 1, -2").unwrap(),
+        Trajectory::<f64>::from_str("12, 31, 28 @ -1, -2, -1").unwrap(),
         false,
     )]
     #[case::p0_in_the_past(
-        Path::from_str("19, 13, 30 @ -2, 1, -2").unwrap(),
-        Path::from_str("20, 19, 15 @ 1, -5, -3").unwrap(),
+        Trajectory::<f64>::from_str("19, 13, 30 @ -2, 1, -2").unwrap(),
+        Trajectory::<f64>::from_str("20, 19, 15 @ 1, -5, -3").unwrap(),
         false,
     )]
     #[case::parallel(
-        Path::from_str("18, 19, 22 @ -1, -1, -2").unwrap(),
-        Path::from_str("20, 25, 34 @ -2, -2, -4").unwrap(),
+        Trajectory::<f64>::from_str("18, 19, 22 @ -1, -1, -2").unwrap(),
+        Trajectory::<f64>::from_str("20, 25, 34 @ -2, -2, -4").unwrap(),
         false,
     )]
     #[case::outside(
-        Path::from_str("18, 19, 22 @ -1, -1, -2").unwrap(),
-        Path::from_str("12, 31, 28 @ -1, -2, -1").unwrap(),
+        Trajectory::<f64>::from_str("18, 19, 22 @ -1, -1, -2").unwrap(),
+        Trajectory::<f64>::from_str("12, 31, 28 @ -1, -2, -1").unwrap(),
         false,
     )]
     #[case::both_in_the_past(
-        Path::from_str("18, 19, 22 @ -1, -1, -2").unwrap(),
-        Path::from_str("20, 19, 15 @ 1, -5, -3").unwrap(),
+        Trajectory::<f64>::from_str("18, 19, 22 @ -1, -1, -2").unwrap(),
+        Trajectory::<f64>::from_str("20, 19, 15 @ 1, -5, -3").unwrap(),
         false,
     )]
     #[case::outside(
-        Path::from_str("20, 25, 34 @ -2, -2, -4").unwrap(),
-        Path::from_str("12, 31, 28 @ -1, -2, -1").unwrap(),
+        Trajectory::<f64>::from_str("20, 25, 34 @ -2, -2, -4").unwrap(),
+        Trajectory::<f64>::from_str("12, 31, 28 @ -1, -2, -1").unwrap(),
         false,
     )]
     #[case::p1_in_the_past(
-        Path::from_str("20, 25, 34 @ -2, -2, -4").unwrap(),
-        Path::from_str("20, 19, 15 @ 1, -5, -3").unwrap(),
+        Trajectory::<f64>::from_str("20, 25, 34 @ -2, -2, -4").unwrap(),
+        Trajectory::<f64>::from_str("20, 19, 15 @ 1, -5, -3").unwrap(),
         false,
     )]
-    fn test_intersect(#[case] p0: Path, #[case] p1: Path, #[case] expected: bool) {
-        let actual = intersect(&p0, &p1, 7., 27.);
+    fn test_intersect(
+        #[case] p0: Trajectory<f64>,
+        #[case] p1: Trajectory<f64>,
+        #[case] expected: bool,
+    ) {
+        let actual = p0.intersects_with(&p1, 7., 27.);
         assert_eq!(actual, expected);
     }
 }
