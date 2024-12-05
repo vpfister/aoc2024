@@ -7,10 +7,10 @@ use std::rc::Rc;
 
 pub fn solve(data: &str) -> Result<i32> {
     let (rules, updates) = read_data(data)?;
-    let sorter = RuleIndex::new(rules)?;
+    let rules = RuleIndex::new(rules)?;
     let result: u32 = updates
         .iter()
-        .filter_map(|update| match is_update_sorted(update, &sorter) {
+        .filter_map(|update| match is_update_sorted(update, &rules) {
             true => {
                 let value = get_middle_value(update);
                 Some(value)
@@ -21,9 +21,20 @@ pub fn solve(data: &str) -> Result<i32> {
     Ok(result as i32)
 }
 
-#[allow(unused)]
 pub fn solve2(data: &str) -> Result<i32> {
-    let result: u32 = data.lines().map(|line| 0).sum();
+    let (rules, updates) = read_data(data)?;
+    let rules = RuleIndex::new(rules)?;
+    let result: u32 = updates
+        .iter()
+        .filter_map(|update| match is_update_sorted(update, &rules) {
+            false => {
+                let update = reorder_update(update, &rules);
+                let value = get_middle_value(&update);
+                Some(value)
+            }
+            true => None,
+        })
+        .sum::<Result<_>>()?;
     Ok(result as i32)
 }
 
@@ -135,6 +146,23 @@ fn get_middle_value(update: &Vec<u32>) -> Result<u32> {
     }
 }
 
+fn reorder_update(update: &Vec<u32>, rules: &RuleIndex) -> Vec<u32> {
+    let mut result = Vec::<u32>::from(&update[..1]);
+    for page in &update[1..] {
+        match rules.must_be_after(*page) {
+            None => result.push(*page),
+            Some(must_be_after) => {
+                let insert_at_index = result.iter().position(|p| must_be_after.contains(p));
+                match insert_at_index {
+                    None => result.push(*page),
+                    Some(insert_at_index) => result.insert(insert_at_index, *page),
+                };
+            }
+        }
+    }
+    result
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -154,7 +182,7 @@ mod tests {
     fn test_part2() {
         let data = fs::read_to_string(TEST_FILE).unwrap();
         let actual = solve2(data.as_str()).unwrap();
-        assert_eq!(actual, 0);
+        assert_eq!(actual, 123);
     }
 
     #[test]
@@ -198,5 +226,18 @@ mod tests {
     #[test]
     fn test_middle_value() {
         assert_eq!(get_middle_value(&vec![75, 47, 61, 53, 29]).unwrap(), 61);
+    }
+
+    #[rstest]
+    #[case::update_4(3, vec![97,75,47,61,53])]
+    #[case::update_5(4, vec![61,29,13])]
+    #[case::update_6(5, vec![97,75,47,29,13])]
+    fn test_reorder_update(#[case] update_index: usize, #[case] expected: Vec<u32>) {
+        let data = fs::read_to_string(TEST_FILE).unwrap();
+        let (rules, updates) = read_data(data.as_str()).unwrap();
+        let sorter = RuleIndex::new(rules).unwrap();
+
+        let actual = reorder_update(&updates[update_index], &sorter);
+        assert_eq!(actual, expected);
     }
 }
