@@ -1,8 +1,12 @@
+use std::cell::RefCell;
 use anyhow::{anyhow, Error, Result};
 use itertools::Itertools;
 use std::cmp::PartialEq;
+use std::collections::HashMap;
 use std::fmt::Debug;
+use std::rc::Rc;
 use std::str::FromStr;
+use num::BigInt;
 
 static EPS: f64 = 1e-7;
 static LOWER: f64 = 2e14;
@@ -29,8 +33,22 @@ pub fn solve_with_bounds(data: &str, lower: f64, upper: f64) -> Result<i32> {
     Ok(result as i32)
 }
 
+struct PairKey(usize, usize);
+struct PairData<T> {
+    i0: usize,
+    i1: usize,
+    t0: u32,
+    t1: u32,
+    trajectory: Trajectory<T>
+}
+
 #[allow(unused_variables)]
 pub fn solve2(data: &str) -> Result<i32> {
+    let result = data
+        .lines()
+        .map(|line| Trajectory::<BigInt>::from_str(line))
+        .collect::<Result<Vec<_>>>()?;
+    let mut pairs : HashMap<(usize, usize), Rc<RefCell<HashMap<>>>> HashMap::new();
     Ok(0)
 }
 
