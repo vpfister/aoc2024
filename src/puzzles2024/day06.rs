@@ -1,9 +1,10 @@
+use std::collections::HashSet;
 use anyhow::{anyhow, Error, Result};
 use std::str::FromStr;
 
 #[allow(unused_variables)]
 pub fn solve(data: &str) -> Result<i32> {
-    Ok(0)
+    Ok(Map::from_str(data)?.visit_and_count() as i32)
 }
 
 #[allow(unused_variables)]
@@ -46,9 +47,9 @@ impl FromStr for Map {
                                 col_index[col].push(row);
                             }
                             '^' => guard = Some(Guard::new(row, col, Direction::Up)),
-                            '>' => guard = Some(Guard::new(row, col, Direction::Up)),
+                            '>' => guard = Some(Guard::new(row, col, Direction::Right)),
                             '<' => guard = Some(Guard::new(row, col, Direction::Left)),
-                            'v' => guard = Some(Guard::new(row, col, Direction::Right)),
+                            'v' => guard = Some(Guard::new(row, col, Direction::Down)),
                             '.' => {}
                             _ => {
                                 return Err(anyhow!("invalid char '{c}' at ({row}, {col})"));
@@ -74,14 +75,14 @@ impl FromStr for Map {
 }
 
 impl Map {
-    fn next_guard_position(&self, guard: Guard) -> GuardMove {
+    fn next_guard_position(&self, guard: &Guard) -> GuardMove {
         match guard.direction {
             Direction::Up => match find_largest_below(&self.col_index[guard.col], guard.row) {
                 None => GuardMove::Exit(guard.with_row(0)),
                 Some(obstacle_row) => GuardMove::To(guard.move_to_row_and_turn(obstacle_row + 1)),
             },
             Direction::Down => match find_smallest_above(&self.col_index[guard.col], guard.row) {
-                None => GuardMove::Exit(guard.with_row(self.row_index.len())),
+                None => GuardMove::Exit(guard.with_row(self.row_index.len() - 1)),
                 Some(obstacle_row) => GuardMove::To(guard.move_to_row_and_turn(obstacle_row - 1)),
             },
             Direction::Left => match find_largest_below(&self.row_index[guard.row], guard.col) {
@@ -89,9 +90,88 @@ impl Map {
                 Some(obstacle_col) => GuardMove::To(guard.move_to_col_and_turn(obstacle_col + 1)),
             },
             Direction::Right => match find_smallest_above(&self.row_index[guard.row], guard.col) {
-                None => GuardMove::Exit(guard.with_col(self.col_index.len())),
+                None => GuardMove::Exit(guard.with_col(self.col_index.len() - 1)),
                 Some(obstacle_col) => GuardMove::To(guard.move_to_col_and_turn(obstacle_col - 1)),
             },
+        }
+    }
+
+    fn visited_coord_for_move(&self, start: &Guard, end: &Guard) -> HashSet<(usize, usize)> {
+        let mut visited = HashSet::new();
+        if start.col == end.col {
+            let i0 = usize::min(start.row, end.row);
+            let i1 = usize::max(start.row, end.row);
+            for row in i0..=i1 {
+                visited.insert((row, start.col));
+            }
+        } else if start.row == end.row {
+            let i0 = usize::min(start.col, end.col);
+            let i1 = usize::max(start.col, end.col);
+            for col in i0..=i1 {
+                visited.insert((start.row, col));
+            }
+        }
+        visited
+    }
+
+    fn visit_and_count(&self) -> u32 {
+        let mut count = 0;
+        for (c, _) in GuardIter::new(self) {
+            count = c;
+        }
+        count
+    }
+}
+
+struct GuardIter<'a> {
+    map: &'a Map,
+    guard: Option<Guard>,
+    visited: HashSet<(usize, usize)>,
+    guard_positions: HashSet<Guard>,
+}
+
+impl<'a> GuardIter<'a> {
+    fn new(map: &'a Map) -> Self {
+        GuardIter {
+            map,
+            guard: Some(map.guard.clone()),
+            visited: HashSet::new(),
+            guard_positions: HashSet::from([map.guard.clone()]),
+        }
+    }
+}
+impl<'a> Iterator for GuardIter<'a> {
+    type Item = (u32, Guard);
+
+    fn next(&mut self) -> Option<Self::Item> {
+        println!("guard: {:?}", self.guard);
+        if let Some(start) = &self.guard {
+            let end = self.map.next_guard_position(start);
+            println!("       -> {:?}", end);
+            match end {
+                GuardMove::To(end) => {
+                    for coord in self.map.visited_coord_for_move(&start, &end) {
+                        self.visited.insert(coord);
+                    }
+                    if !self.guard_positions.insert(end.clone()) {
+                        println!("       *** loop detected!");
+                        self.guard.take();
+                    } else {
+                        self.guard.replace(end.clone());
+                    }
+                    Some((self.visited.len() as u32, end))
+                }
+                GuardMove::Exit(end) => {
+                    for coord in self.map.visited_coord_for_move(&start, &end) {
+                        self.visited.insert(coord);
+                    }
+                    println!("       *** exiting!");
+                    self.guard.take();
+                    Some((self.visited.len() as u32, end))
+                }
+            }
+        } else {
+            None
         }
     }
 }
@@ -106,12 +186,15 @@ fn find_largest_below(a: &Vec<usize>, index: usize) -> Option<usize> {
 
 fn find_smallest_above(a: &Vec<usize>, index: usize) -> Option<usize> {
     match a[..].partition_point(|x| x < &index) {
-        i if i < a.len() => Some(a[i]),
+        i if i < a.len() => {
+            println!("find_smallest_above: i={i}, a[{i}]={}", a[i]);
+            Some(a[i])
+        },
         _ => None,
     }
 }
 
-#[derive(PartialEq, Debug, Clone, Copy)]
+#[derive(PartialEq, Eq, Debug, Clone, Copy, Hash)]
 enum Direction {
     Up,
     Down,
@@ -124,13 +207,13 @@ impl Direction {
         match self {
             Direction::Up => Direction::Right,
             Direction::Down => Direction::Left,
-            Direction::Left => Direction::Down,
-            Direction::Right => Direction::Up,
+            Direction::Left => Direction::Up,
+            Direction::Right => Direction::Down,
         }
     }
 }
 
-#[derive(Debug, PartialEq)]
+#[derive(Debug, PartialEq, Eq, Hash, Clone)]
 
 struct Guard {
     row: usize,
@@ -193,12 +276,13 @@ mod tests {
     use std::fs;
 
     static TEST_FILE: &'static str = "data/year_2024/day_06_test_input.txt";
+    static TEST_FILE_A: &'static str = "data/year_2024/day_06_test_input_a.txt";
 
     #[test]
     fn test() {
         let data = fs::read_to_string(TEST_FILE).unwrap();
         let actual = solve(data.as_str()).unwrap();
-        assert_eq!(actual, 0);
+        assert_eq!(actual, 41);
     }
 
     #[test]
@@ -226,9 +310,70 @@ mod tests {
         Guard::new(6, 5, Direction::Up),
         GuardMove::Exit(Guard::new(0, 5, Direction::Up))
     )]
+    #[case::down_and_turn(
+        Guard::new(6, 6, Direction::Down),
+        GuardMove::To(Guard::new(8, 6, Direction::Left))
+    )]
+    #[case::down_and_exit(
+        Guard::new(6, 4, Direction::Down),
+        GuardMove::Exit(Guard::new(9, 4, Direction::Down))
+    )]
+    #[case::right_and_turn(
+        Guard::new(1, 6, Direction::Right),
+        GuardMove::To(Guard::new(1, 8, Direction::Down))
+    )]
+    #[case::right_and_exit(
+        Guard::new(2, 6, Direction::Right),
+        GuardMove::Exit(Guard::new(2, 9, Direction::Right))
+    )]
+    #[case::left_and_turn(
+        Guard::new(6, 4, Direction::Left),
+        GuardMove::To(Guard::new(6, 2, Direction::Up))
+    )]
+    #[case::left_and_exit(
+        Guard::new(4, 4, Direction::Left),
+        GuardMove::Exit(Guard::new(4, 0, Direction::Left))
+    )]
     fn test_next_pos(#[case] guard: Guard, #[case] expected_move: GuardMove) {
         let data = fs::read_to_string(TEST_FILE).unwrap();
         let map = Map::from_str(data.as_str()).unwrap();
-        assert_eq!(map.next_guard_position(guard), expected_move);
+        assert_eq!(map.next_guard_position(&guard), expected_move);
+    }
+
+    #[rstest]
+    #[case::up(
+        Guard::new(6, 4, Direction::Up),
+        Guard::new(1, 4, Direction::Right),
+        vec![(6, 4), (5, 4), (4, 4), (3, 4), (2, 4), (1, 4)]
+    )]
+    #[case::down(
+        Guard::new(1, 3, Direction::Down),
+        Guard::new(3, 3, Direction::Left),
+        vec![(1, 3), (2, 3), (3, 3)]
+    )]
+    #[case::right(
+        Guard::new(3, 2, Direction::Right),
+        Guard::new(3, 4, Direction::Right),
+        vec![(3, 2), (3, 3), (3, 4)]
+    )]
+    #[case::left(
+        Guard::new(2, 3, Direction::Left),
+        Guard::new(2, 1, Direction::Up),
+        vec![(2, 3), (2, 2), (2, 1)]
+    )]
+    fn test_visited_for_move(#[case] start: Guard, #[case] end: Guard, #[case] expected: Vec<(usize, usize)>) {
+        let data = fs::read_to_string(TEST_FILE_A).unwrap();
+        let map = Map::from_str(data.as_str()).unwrap();
+        let actual = map.visited_coord_for_move(&start, &end);
+        assert_eq!(actual, HashSet::from_iter(expected.into_iter()));
+    }
+
+    #[test]
+    fn test_guard_iter() {
+        let data = fs::read_to_string(TEST_FILE_A).unwrap();
+        let map = Map::from_str(data.as_str()).unwrap();
+        assert_eq!(map.col_index[1], vec![0]);
+        let actual = GuardIter::new(&map).collect::<Vec<_>>();
+        assert_eq!(actual.len(), 5);
     }
 }
