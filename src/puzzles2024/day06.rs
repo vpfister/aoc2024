@@ -1,14 +1,18 @@
 use anyhow::{anyhow, Error, Result};
 use std::collections::HashSet;
+use std::process::Output;
 use std::str::FromStr;
+use itertools::Itertools;
 
-#[allow(unused_variables)]
 pub fn solve(data: &str) -> Result<i32> {
     Ok(Map::from_str(data)?.visit_and_count() as i32)
 }
 
 #[allow(unused_variables)]
 pub fn solve2(data: &str) -> Result<i32> {
+    let map = Map::from_str(data)?;
+    for (_, guard) in map.iter() {
+    }
     Ok(0)
 }
 
@@ -114,12 +118,72 @@ impl Map {
         visited
     }
 
+    fn iter(&self) -> GuardIter {
+        GuardIter::new(self)
+    }
+
+    fn num_cols(&self) -> usize{
+        self.col_index.len()
+    }
+
+    fn num_rows(&self) -> usize{
+        self.row_index.len()
+    }
+
     fn visit_and_count(&self) -> u32 {
         let mut count = 0;
-        for (c, _) in GuardIter::new(self) {
+        for (c, _) in self.iter() {
             count = c;
         }
         count
+    }
+
+    fn boxed<T, U>(&self, row: T, col: U) -> Option<(usize, usize)>
+    where T: PartialOrd<i32> + TryFrom<u32>,
+        U: PartialOrd<i32> + TryFrom<u32>,
+    {
+        if (row >= 0) && (col >= 0) && (row < self.num_rows() as i32) && (col < self.num_cols() as i32) {
+            Some((usize::try_from(row).unwrap(), usize::try_from(col).unwrap()))
+        } else {
+            None
+        }
+    }
+    fn search_loop(&self) -> Option<(usize, usize)> {
+        let _ = self.iter()
+            .map(|(_, guard)| guard)
+            .tuple_windows()
+            .map(|(g1, g2, g3)| {
+                let obstacle = match g3.direction.unturn() {
+                    Direction::Up => self.boxed(g3.row, g1.col + 1),
+                    Direction::Down => {
+                        if g1.col > 0 {
+                            Some((g3.row, g1.col - 1))
+                        } else {
+                            None
+                        }
+                    }
+                    Direction::Left => {
+                        if g1.row > 0 {
+                            Some((g1.row - 1, g3.col))
+                        } else {
+                            None
+                        }
+                    }
+                    Direction::Right => {
+                        if g1.row < self.num_rows() - 1 {
+                            Some((g1.row + 1, g3.col))
+                        } else {
+                            None
+                        }
+                    }
+                };
+                if let Some((row, col)) = obstacle {
+
+                }
+
+            });
+
+        None
     }
 }
 
@@ -202,6 +266,15 @@ impl Direction {
             Direction::Down => Direction::Left,
             Direction::Left => Direction::Up,
             Direction::Right => Direction::Down,
+        }
+    }
+
+    fn unturn(&self) -> Direction {
+        match self {
+            Direction::Up => Direction::Left,
+            Direction::Down => Direction::Right,
+            Direction::Left => Direction::Down,
+            Direction::Right => Direction::Up,
         }
     }
 }
