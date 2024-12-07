@@ -1,13 +1,20 @@
 use anyhow::{anyhow, Result};
 use itertools::Itertools;
 
-#[allow(unused_variables)]
 pub fn solve(data: &str) -> Result<i64> {
+    solve_for_operators(data, &OPERATORS)
+}
+
+pub fn solve2(data: &str) -> Result<i64> {
+    solve_for_operators(data, &OPERATORS_2)
+}
+
+fn solve_for_operators(data: &str, operators: &'static [Operator]) -> Result<i64> {
     let result = data
         .lines()
         .filter_map(|line| {
             let (test_value, operands) = parse_line(line).unwrap();
-            match is_equation_possible(test_value, &operands) {
+            match is_equation_possible(test_value, &operands, operators) {
                 true => Some(test_value),
                 false => None,
             }
@@ -34,29 +41,28 @@ fn parse_line(line: &str) -> Result<(u64, Vec<u64>)> {
     Ok((test_value, operands))
 }
 
-fn is_equation_possible(test_value: u64, operands: &Vec<u64>) -> bool {
+fn is_equation_possible(
+    test_value: u64,
+    operands: &Vec<u64>,
+    operators: &'static [Operator],
+) -> bool {
     let num_operators = operands.len() - 1;
-    iter_operator_combinations(num_operators).any(|operators| {
+    iter_operator_combinations(num_operators, operators).any(|operators| {
         if let Some(right) = compute_equation(operands, &operators, test_value) {
-            // print_eq(test_value, &operands, &operators);
-            // if test_value == right {
-            //     print!("  *** OK ***")
-            // } else {
-            //     print!("  *** BAD ***  right={right:#?}");
-            // }
             test_value == right
         } else {
-            // print_eq(test_value, &operands, &operators);
-            // print!("  *** BAD ***: above");
             false
         }
     })
 }
 
-fn iter_operator_combinations(num_operators: usize) -> Box<dyn Iterator<Item = Vec<Operator>>> {
+fn iter_operator_combinations(
+    num_operators: usize,
+    operators: &'static [Operator],
+) -> Box<dyn Iterator<Item = Vec<Operator>>> {
     Box::new(
         (0..num_operators)
-            .map(|_| ALL_OPERATORS.iter())
+            .map(|_| operators.iter())
             .multi_cartesian_product()
             .map(|vec| vec.into_iter().cloned().collect::<Vec<_>>()),
     )
@@ -66,6 +72,7 @@ fn iter_operator_combinations(num_operators: usize) -> Box<dyn Iterator<Item = V
 enum Operator {
     Add,
     Multiply,
+    Concatenate,
 }
 
 impl Operator {
@@ -73,6 +80,7 @@ impl Operator {
         match self {
             Operator::Add => left + right,
             Operator::Multiply => left * right,
+            Operator::Concatenate => left * log10_multiplier(right) + right,
         }
     }
 
@@ -80,12 +88,25 @@ impl Operator {
         match self {
             Operator::Add => "+",
             Operator::Multiply => "*",
+            Operator::Concatenate => "|",
         }
     }
 }
 
+/// Compute the smallest power of 10 strictly above `x`
+fn log10_multiplier(x: u64) -> u64 {
+    let mut result = 10_u64;
+    let mut tmp = x as f64;
+    while tmp >= 10_f64 {
+        result *= 10;
+        tmp /= 10_f64;
+    }
+    result
+}
+
 // static ALL_OPERATORS: [Operator; 2] = [Operator::Multiply, Operator::Add];
-static ALL_OPERATORS: [Operator; 2] = [Operator::Add, Operator::Multiply];
+static OPERATORS: [Operator; 2] = [Operator::Add, Operator::Multiply];
+static OPERATORS_2: [Operator; 3] = [Operator::Add, Operator::Multiply, Operator::Concatenate];
 
 fn compute_equation(operands: &Vec<u64>, operators: &Vec<Operator>, max: u64) -> Option<u64> {
     let mut result = Some(operands[0]);
@@ -111,11 +132,6 @@ fn print_eq(test_result: u64, operands: &Vec<u64>, operators: &Vec<Operator>) {
     println!()
 }
 
-#[allow(unused_variables)]
-pub fn solve2(data: &str) -> Result<i64> {
-    Ok(0_i64)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -124,18 +140,18 @@ mod tests {
 
     static TEST_FILE: &'static str = "data/year_2024/day_07_test_input.txt";
 
-    // #[test]
-    // fn test() {
-    //     let data = fs::read_to_string(TEST_FILE).unwrap();
-    //     let actual = solve(data.as_str()).unwrap();
-    //     assert_eq!(actual, 3749);
-    // }
+    #[test]
+    fn test() {
+        let data = fs::read_to_string(TEST_FILE).unwrap();
+        let actual = solve(data.as_str()).unwrap();
+        assert_eq!(actual, 3749);
+    }
 
     #[test]
     fn test_part2() {
         let data = fs::read_to_string(TEST_FILE).unwrap();
         let actual = solve2(data.as_str()).unwrap();
-        assert_eq!(actual, 0);
+        assert_eq!(actual, 11387);
     }
 
     #[rstest]
@@ -145,6 +161,7 @@ mod tests {
     #[case("83: 17 5", vec![Operator::Add], Some(22))]
     #[case("156: 15 6", vec![Operator::Add], Some(21))]
     #[case("156: 15 6", vec![Operator::Multiply], Some(90))]
+    #[case("156: 15 6", vec![Operator::Concatenate], Some(156))]
     #[case("292: 11 6 16 20", vec![Operator::Add, Operator::Multiply, Operator::Add], Some(292))]
     fn test_compute_equation(
         #[case] equation: &str,
@@ -168,15 +185,39 @@ mod tests {
     #[case("292: 11 6 16 20", true)]
     fn test_is_equation_possible(#[case] equation: &str, #[case] expected: bool) {
         let (test_value, operands) = parse_line(equation).unwrap();
-        let actual = is_equation_possible(test_value, &operands);
+        let actual = is_equation_possible(test_value, &operands, &OPERATORS);
+        assert_eq!(actual, expected);
+    }
+
+    #[rstest]
+    #[case("190: 10 19", true)]
+    #[case("3267: 81 40 27", true)]
+    #[case("83: 17 5", false)]
+    #[case("156: 15 6", true)]
+    #[case("7290: 6 8 6 15", true)]
+    #[case("161011: 16 10 13", false)]
+    #[case("192: 17 8 14", true)]
+    #[case("21037: 9 7 18 13", false)]
+    #[case("292: 11 6 16 20", true)]
+    fn test_is_equation_possible_2(#[case] equation: &str, #[case] expected: bool) {
+        let (test_value, operands) = parse_line(equation).unwrap();
+        let actual = is_equation_possible(test_value, &operands, &OPERATORS_2);
         assert_eq!(actual, expected);
     }
 
     #[test]
     fn test_iter_operator_combinations() {
-        let actual = iter_operator_combinations(3)
+        let actual = iter_operator_combinations(3, &OPERATORS)
             .map(|ops| ops.iter().map(|op| op.to_str()).join(""))
             .collect::<Vec<_>>();
         assert_eq!(actual.len(), 8);
+    }
+
+    #[rstest]
+    #[case(8, 10)]
+    #[case(87, 100)]
+    #[case(232387, 1000000)]
+    fn test_log10_mult(#[case] arg: u64, #[case] expected: u64) {
+        assert_eq!(log10_multiplier(arg), expected);
     }
 }
