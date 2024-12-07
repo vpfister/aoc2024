@@ -55,55 +55,71 @@ fn main() -> Result<()> {
     }
 
     // solve
-    let answer = match args.year {
-        2023 => match args.day {
-            1 => match part {
-                Part::Part1 => puzzles2023::day01::solve(&data),
-                Part::Part2 => puzzles2023::day01::solve2(&data),
-            },
-            2 => match part {
-                Part::Part1 => puzzles2023::day02::solve(&data),
-                Part::Part2 => puzzles2023::day02::solve2(&data),
-            },
-            3 => match part {
-                Part::Part1 => puzzles2023::day03::solve(&data),
-                Part::Part2 => puzzles2023::day03::solve2(&data),
-            },
-            _ => Err(anyhow!("not a valid day in {}: {}", args.year, args.day)),
-        },
-        2024 => match args.day {
-            1 => match part {
-                Part::Part1 => puzzles2024::day01::solve(&data),
-                Part::Part2 => puzzles2024::day01::solve2(&data),
-            },
-            2 => match part {
-                Part::Part1 => puzzles2024::day02::solve(&data),
-                Part::Part2 => puzzles2024::day02::solve2(&data),
-            },
-            3 => match part {
-                Part::Part1 => puzzles2024::day03::solve(&data),
-                Part::Part2 => puzzles2024::day03::solve2(&data),
-            },
-            4 => match part {
-                Part::Part1 => puzzles2024::day04::solve(&data),
-                Part::Part2 => puzzles2024::day04::solve2(&data),
-            },
-            5 => match part {
-                Part::Part1 => puzzles2024::day05::solve(&data),
-                Part::Part2 => puzzles2024::day05::solve2(&data),
-            },
-            // 6 => match part {
-            //     Part::Part1 => puzzles2024::day06::solve(&data),
-            //     Part::Part2 => puzzles2024::day06::solve2(&data),
-            // },
-            7 => match part {
-                Part::Part1 => puzzles2024::day07::solve(&data),
-                Part::Part2 => puzzles2024::day07::solve2(&data),
-            },
-            _ => Err(anyhow!("not a valid day in {}: {}", args.year, args.day)),
-        },
-        _ => Err(anyhow!("not a valid year: {}", args.year)),
-    };
+    let answer =
+        match args.year {
+            2023 => match args.day {
+                1 => match part {
+                    Part::Part1 => puzzles2023::day01::solve(&data),
+                    Part::Part2 => puzzles2023::day01::solve2(&data),
+                },
+                2 => match part {
+                    Part::Part1 => puzzles2023::day02::solve(&data),
+                    Part::Part2 => puzzles2023::day02::solve2(&data),
+                },
+                3 => match part {
+                    Part::Part1 => puzzles2023::day03::solve(&data),
+                    Part::Part2 => puzzles2023::day03::solve2(&data),
+                },
+                _ => Err(anyhow!("not a valid day in {}: {}", args.year, args.day)),
+            }
+            .and_then(|result| Ok(result.to_string())),
+            2024 => {
+                match args.day {
+                    1 => match part {
+                        Part::Part1 => puzzles2024::day01::solve(&data)
+                            .and_then(|result| Ok(result.to_string())),
+                        Part::Part2 => puzzles2024::day01::solve2(&data)
+                            .and_then(|result| Ok(result.to_string())),
+                    },
+                    2 => match part {
+                        Part::Part1 => puzzles2024::day02::solve(&data)
+                            .and_then(|result| Ok(result.to_string())),
+                        Part::Part2 => puzzles2024::day02::solve2(&data)
+                            .and_then(|result| Ok(result.to_string())),
+                    },
+                    3 => match part {
+                        Part::Part1 => puzzles2024::day03::solve(&data)
+                            .and_then(|result| Ok(result.to_string())),
+                        Part::Part2 => puzzles2024::day03::solve2(&data)
+                            .and_then(|result| Ok(result.to_string())),
+                    },
+                    4 => match part {
+                        Part::Part1 => puzzles2024::day04::solve(&data)
+                            .and_then(|result| Ok(result.to_string())),
+                        Part::Part2 => puzzles2024::day04::solve2(&data)
+                            .and_then(|result| Ok(result.to_string())),
+                    },
+                    5 => match part {
+                        Part::Part1 => puzzles2024::day05::solve(&data)
+                            .and_then(|result| Ok(result.to_string())),
+                        Part::Part2 => puzzles2024::day05::solve2(&data)
+                            .and_then(|result| Ok(result.to_string())),
+                    },
+                    // 6 => match part {
+                    //     Part::Part1 => puzzles2024::day06::solve(&data).and_then(|result| Ok(result.to_string())),
+                    //     Part::Part2 => puzzles2024::day06::solve2(&data).and_then(|result| Ok(result.to_string())),
+                    // },
+                    7 => match part {
+                        Part::Part1 => puzzles2024::day07::solve(&data)
+                            .and_then(|result| Ok(result.to_string())),
+                        Part::Part2 => puzzles2024::day07::solve2(&data)
+                            .and_then(|result| Ok(result.to_string())),
+                    },
+                    _ => Err(anyhow!("not a valid day in {}: {}", args.year, args.day)),
+                }
+            }
+            _ => Err(anyhow!("not a valid year: {}", args.year)),
+        };
 
     // show answer
     let answer = answer?;
