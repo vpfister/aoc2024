@@ -114,10 +114,12 @@ fn main() -> Result<()> {
                         Part::Part2 => puzzles2024::day05::solve2(&data)
                             .and_then(|result| Ok(result.to_string())),
                     },
-                    // 6 => match part {
-                    //     Part::Part1 => puzzles2024::day06::solve(&data).and_then(|result| Ok(result.to_string())),
-                    //     Part::Part2 => puzzles2024::day06::solve2(&data).and_then(|result| Ok(result.to_string())),
-                    // },
+                    6 => match part {
+                        Part::Part1 => puzzles2024::day06::solve(&data)
+                            .and_then(|result| Ok(result.to_string())),
+                        Part::Part2 => puzzles2024::day06::solve2(&data)
+                            .and_then(|result| Ok(result.to_string())),
+                    },
                     7 => match part {
                         Part::Part1 => puzzles2024::day07::solve(&data)
                             .and_then(|result| Ok(result.to_string())),
