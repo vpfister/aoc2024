@@ -81,7 +81,14 @@ impl Map {
         antinodes.len()
     }
 
-    fn search_one_side(&self, antinodes: &mut HashSet<(usize, usize)>, loc0: (usize, usize), loc1: (usize, usize), start: i32, sign: i32) {
+    fn search_one_side(
+        &self,
+        antinodes: &mut HashSet<(usize, usize)>,
+        loc0: (usize, usize),
+        loc1: (usize, usize),
+        start: i32,
+        sign: i32,
+    ) {
         for k in start..100000 {
             let antinode_row = (1 - k * sign) * loc0.0 as i32 + k * sign * loc1.0 as i32;
             let antinode_col = (1 - k * sign) * loc0.1 as i32 + k * sign * loc1.1 as i32;
