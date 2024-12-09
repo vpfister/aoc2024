@@ -1,5 +1,7 @@
 use anyhow::{anyhow, Context, Result};
 use clap::Parser;
+use env_logger::Builder;
+use log::LevelFilter;
 use std::fs;
 
 mod puzzles2023;
@@ -39,6 +41,8 @@ enum Part {
 }
 
 fn main() -> Result<()> {
+    setup_logger();
+
     // prepare
     let args = Args::parse();
     let data = read_data(&args).with_context(|| "failed to load data")?;
@@ -48,10 +52,15 @@ fn main() -> Result<()> {
         _ => Err(anyhow!("invalid part {}", args.part)),
     }?;
     if args.verbose {
-        println!(
+        log::set_max_level(log::LevelFilter::Debug);
+        log::info!(
             "Solving day {} of year {} (part {})",
-            args.day, args.year, args.part
+            args.day,
+            args.year,
+            args.part
         );
+    } else {
+        log::set_max_level(log::LevelFilter::Warn);
     }
 
     // solve
@@ -139,6 +148,10 @@ fn main() -> Result<()> {
     Ok(())
 }
 
+fn setup_logger() {
+    Builder::new().filter_level(LevelFilter::Info).init();
+}
+
 /// Reads the data from a file in the `data` directory
 fn read_data(args: &Args) -> Result<String> {
     if args.verbose && args.test {
@@ -156,13 +169,13 @@ fn read_data(args: &Args) -> Result<String> {
     };
 
     if args.verbose {
-        println!("Using data from file: {}", &path);
+        log::debug!("Using data from file: {}", &path);
     }
 
     let data =
         fs::read_to_string(&path).with_context(|| format!("cannot read file `{}`", &path))?;
     if args.verbose {
-        println!("Input contains {} characters", data.len());
+        log::debug!("Input contains {} characters", data.len());
     }
     Ok(data)
 }
