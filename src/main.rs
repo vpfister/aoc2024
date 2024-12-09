@@ -115,6 +115,12 @@ fn main() -> Result<()> {
                         Part::Part2 => puzzles2024::day07::solve2(&data)
                             .and_then(|result| Ok(result.to_string())),
                     },
+                    8 => match part {
+                        Part::Part1 => puzzles2024::day08::solve(&data)
+                            .and_then(|result| Ok(result.to_string())),
+                        Part::Part2 => puzzles2024::day08::solve2(&data)
+                            .and_then(|result| Ok(result.to_string())),
+                    },
                     _ => Err(anyhow!("not a valid day in {}: {}", args.year, args.day)),
                 }
             }
