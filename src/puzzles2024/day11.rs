@@ -1,4 +1,5 @@
 use anyhow::Result;
+use std::collections::BTreeMap;
 
 #[allow(unused_variables)]
 pub fn solve(data: &str) -> Result<i64> {
@@ -36,7 +37,43 @@ fn evolve_stone(stone: u64) -> Vec<u64> {
 }
 
 fn evolve_stones(stones: Vec<u64>) -> Vec<u64> {
-    stones.into_iter().flat_map(|stone| evolve_stone(stone).into_iter()).collect()
+    stones
+        .into_iter()
+        .flat_map(|stone| evolve_stone(stone).into_iter())
+        .collect()
+}
+
+struct Evolution {
+    cache: BTreeMap<(u64, u32), u64>,
+    call_counter: u32,
+}
+
+impl Evolution {
+    fn new() -> Evolution {
+        Evolution {
+            cache: BTreeMap::new(),
+            call_counter: 0,
+        }
+    }
+
+    fn count_stones(&mut self, stone: u64, blinks: u32) -> u64 {
+        if let Some(cached) = self.cache.get(&(stone, blinks)) {
+            println!("Evolution::count_stones({stone}, {blinks}): hit cache -> {}", cached);
+            return *cached;
+        }
+        self.call_counter += 1;
+        // println!("Evolution::count_stones({stone}, {blinks}): call_counter -> {}", self.call_counter);
+        let count = if blinks > 0 {
+            evolve_stone(stone)
+                .into_iter()
+                .map(|s| self.count_stones(s, blinks - 1))
+                .sum()
+        } else {
+            1
+        };
+        self.cache.insert((stone, blinks), count);
+        count
+    }
 }
 
 //=====================================================
@@ -57,27 +94,15 @@ mod tests {
         assert_eq!(solve2(data.as_str()).unwrap(), 0);
     }
 
-
     //============================================================= iternal
 
-    #[test]
-    fn test_evolve_0_to_one() {
-        assert_eq!(evolve_stone(0), vec![1]);
-    }
-
-    #[test]
-    fn test_evolve_even_digits() {
-        assert_eq!(evolve_stone(23), vec![2, 3]);
-    }
-
-    #[test]
-    fn test_evolve_even_digits_with_zero() {
-        assert_eq!(evolve_stone(1000), vec![10, 0]);
-    }
-
-    #[test]
-    fn test_evolve_odd_digits() {
-        assert_eq!(evolve_stone(2), vec![4048]);
+    #[rstest]
+    #[case::zero_to_one(0, vec![1])]
+    #[case::even_digits(23, vec![2, 3])]
+    #[case::even_digits_with_zero(1000, vec![10, 0])]
+    #[case::odd_digits(2, vec![4048])]
+    fn test_evolve_stone(#[case] stone: u64, #[case] expected: Vec<u64>) {
+        assert_eq!(evolve_stone(stone), expected);
     }
 
     #[rstest]
@@ -90,6 +115,19 @@ mod tests {
     #[case(vec![1036288, 7, 2, 20, 24, 4048, 1, 4048, 8096, 28, 67, 60, 32], vec![2097446912, 14168, 4048, 2, 0, 2, 4, 40, 48, 2024, 40, 48, 80, 96, 2, 8, 6, 7, 6, 0, 3, 2])]
     fn test_evolve_stones(#[case] stones: Vec<u64>, #[case] expected: Vec<u64>) {
         assert_eq!(evolve_stones(stones), expected);
+    }
+
+    #[rstest]
+    #[case::from_0_depth_1(0, 1, 1, 2)]
+    #[case::from_0_depth_4(0, 4, 4, 9)]
+    #[case::from_0_depth_6(0, 6, 7, 20)]
+    #[case::from_0_depth_7(0, 7, 14, 1)]
+    // #[case::from_0_depth_8(0, 8, 16, 1)]
+    // #[case::from_0_depth_9(0, 9, 20, 1)]
+    fn test_evolution_count(#[case] stone: u64, #[case] blinks: u32, #[case] expected: u64, #[case] expected_calls: u32) {
+        let mut evolution = Evolution::new();
+        assert_eq!(evolution.count_stones(stone, blinks), expected);
+        assert_eq!(evolution.call_counter, expected_calls);
     }
 
     //============================================================= fixtures
