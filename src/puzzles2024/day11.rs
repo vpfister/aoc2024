@@ -12,7 +12,10 @@ pub fn solve(data: &str) -> Result<i64> {
 
 #[allow(unused_variables)]
 pub fn solve2(data: &str) -> Result<i64> {
-    Ok(0_i64)
+    let stones = parse_data(data);
+    let mut evolution = Evolution::new();
+    let res = evolution.count_stones(stones, 75);
+    Ok(res as i64)
 }
 
 fn parse_data(s: &str) -> Vec<u64> {
@@ -56,9 +59,9 @@ impl Evolution {
         }
     }
 
-    fn count_stones(&mut self, stone: u64, blinks: u32) -> u64 {
+    fn count_stone(&mut self, stone: u64, blinks: u32) -> u64 {
         if let Some(cached) = self.cache.get(&(stone, blinks)) {
-            println!("Evolution::count_stones({stone}, {blinks}): hit cache -> {}", cached);
+            // println!("Evolution::count_stones({stone}, {blinks}): hit cache -> {}", cached);
             return *cached;
         }
         self.call_counter += 1;
@@ -66,7 +69,7 @@ impl Evolution {
         let count = if blinks > 0 {
             evolve_stone(stone)
                 .into_iter()
-                .map(|s| self.count_stones(s, blinks - 1))
+                .map(|s| self.count_stone(s, blinks - 1))
                 .sum()
         } else {
             1
@@ -74,6 +77,11 @@ impl Evolution {
         self.cache.insert((stone, blinks), count);
         count
     }
+
+    fn count_stones(&mut self, stones: Vec<u64>, blinks: u32) -> u64 {
+        stones.into_iter().map(|stone| self.count_stone(stone, blinks)).sum()
+    }
+
 }
 
 //=====================================================
@@ -119,14 +127,14 @@ mod tests {
 
     #[rstest]
     #[case::from_0_depth_1(0, 1, 1, 2)]
-    #[case::from_0_depth_4(0, 4, 4, 9)]
-    #[case::from_0_depth_6(0, 6, 7, 20)]
-    #[case::from_0_depth_7(0, 7, 14, 1)]
-    // #[case::from_0_depth_8(0, 8, 16, 1)]
-    // #[case::from_0_depth_9(0, 9, 20, 1)]
+    #[case::from_0_depth_4(0, 4, 4, 8)]
+    #[case::from_0_depth_6(0, 6, 7, 16)]
+    #[case::from_0_depth_7(0, 7, 14, 23)]
+    #[case::from_0_depth_8(0, 8, 16, 31)]
+    #[case::from_0_depth_9(0, 9, 20, 40)]
     fn test_evolution_count(#[case] stone: u64, #[case] blinks: u32, #[case] expected: u64, #[case] expected_calls: u32) {
         let mut evolution = Evolution::new();
-        assert_eq!(evolution.count_stones(stone, blinks), expected);
+        assert_eq!(evolution.count_stone(stone, blinks), expected);
         assert_eq!(evolution.call_counter, expected_calls);
     }
 
