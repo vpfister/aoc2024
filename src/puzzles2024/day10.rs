@@ -18,7 +18,6 @@ pub fn solve2(data: &str) -> Result<i64> {
 //=====================================================
 
 struct Map {
-    rows: usize,
     cols: usize,
     heights: Vec<u32>,
 }
@@ -31,35 +30,44 @@ impl Map {
             .next()
             .with_context(|| "map need at least 1 row")?
             .len();
-        let rows = lines.clone().count();
         let heights = lines
             .clone()
             .join("")
             .chars()
-            .map(|c| {
-                c.to_digit(10).unwrap_or(1000)
-            })
+            .map(|c| c.to_digit(10).unwrap_or(1000))
             .collect::<Vec<u32>>();
-        Ok(Map {
-            cols,
-            rows,
-            heights,
-        })
+        Ok(Map { cols, heights })
     }
 
     fn loc(&self, row: usize, col: usize) -> usize {
-        row * self.rows + col
+        row * self.cols + col
+    }
+
+    fn coord(&self, loc: usize) -> (usize, usize) {
+        (loc / self.cols, loc % self.cols)
+    }
+
+    fn as_neighbour_loc(&self, loc: usize, shift: i32) -> Option<usize> {
+        let new = shift + loc as i32;
+        if new < 0 || new >= self.heights.len() as i32 {
+            return None;
+        }
+        let new = new as usize;
+        let (old_row, old_col) = self.coord(loc);
+        let (new_row, new_col) = self.coord(new);
+        if ((old_row == new_row) && (old_col != new_col)) || ((old_row != new_row) && (old_col== new_col)) {
+            return Some(new);
+        }
+        None
     }
 
     fn neighbours(&self, loc: usize, h: u32) -> Vec<usize> {
         [-(self.cols as i32), -1_i32, 1_i32, self.cols as i32]
             .iter()
-            .filter_map(|d| {
-                let d = d + loc as i32;
-                if (d >= 0) && (d < self.heights.len() as i32) {
-                    let i = d as usize;
-                    if self.heights[i] == h {
-                        return Some(i);
+            .filter_map(|shift| {
+                if let Some(new_loc) = self.as_neighbour_loc(loc, *shift) {
+                    if self.heights[new_loc] == h {
+                        return Some(new_loc);
                     }
                 }
                 None
@@ -135,6 +143,7 @@ mod tests {
     use std::fs;
 
     static TEST_FILE: &'static str = "data/year_2024/day_10_test_input.txt";
+    static INPUT_FILE: &'static str = "data/year_2024/day_10_input.txt";
 
     #[rstest]
     fn test(data: String) {
@@ -152,10 +161,33 @@ mod tests {
     //===================================================================
 
     #[rstest]
-    fn test_neighbours(map: Map) {
+    #[case(1, 4, 9)]
+    #[case(8, 51, 4)]
+    #[case(12, 31, 0)]
+    #[case(51, 51, 2)]
+    fn test_map_from_str(#[case] row: usize, #[case] col: usize, #[case] expected_height: u32) {
+        let data = fs::read_to_string(INPUT_FILE).unwrap();
+        let map = Map::from_str(&data).unwrap();
+        let loc = map.loc(row, col);
+        assert_eq!(map.heights[loc], expected_height);
+    }
+
+    #[rstest]
+    #[case(0, 1, 8, vec![(0, 0), (1, 1),])]
+    #[case(3, 2, 4, vec![(2, 2), (3, 3), ])]
+    fn test_neighbours(
+        #[case] row: usize,
+        #[case] col: usize,
+        #[case] h: u32,
+        #[case] expected: Vec<(usize, usize)>,
+        map: Map,
+    ) {
         assert_eq!(
-            map.neighbours(map.loc(0, 1), 8),
-            vec![map.loc(0, 0), map.loc(1, 1),]
+            map.neighbours(map.loc(row, col), h),
+            expected
+                .iter()
+                .map(|(r, c)| map.loc(*r, *c))
+                .collect::<Vec<_>>()
         )
     }
 
@@ -165,7 +197,12 @@ mod tests {
         2,
         vec![(0, 1),(3, 0), (4, 5), (3, 4), (5, 4)]
     )]
-    fn test_trail_scan(#[case] row: usize, #[case] col: usize, #[case] expected: Vec<(usize, usize)>, map: Map) {
+    fn test_trail_scan(
+        #[case] row: usize,
+        #[case] col: usize,
+        #[case] expected: Vec<(usize, usize)>,
+        map: Map,
+    ) {
         let trails = TrailGraph::from_map(&map).unwrap();
         let loc = map.loc(row, col);
         let actual = trails.ends_reachable_from.get(&loc).unwrap();
@@ -190,7 +227,12 @@ mod tests {
     #[case::case_7(6, 0, 5)]
     #[case::case_8(6, 6, 3)]
     #[case::case_8(7, 1, 5)]
-    fn test_trail_scan_count(#[case] row: usize, #[case] col: usize, #[case] expected: usize, map: Map) {
+    fn test_trail_scan_count(
+        #[case] row: usize,
+        #[case] col: usize,
+        #[case] expected: usize,
+        map: Map,
+    ) {
         let actual = TrailGraph::from_map(&map).unwrap();
         let loc = map.loc(row, col);
         assert_eq!(
@@ -208,7 +250,9 @@ mod tests {
 7.....7
 8.....8
 9.....9";
-        let actual = TrailGraph::from_map(&Map::from_str(data).unwrap()).unwrap().sum_scores();
+        let actual = TrailGraph::from_map(&Map::from_str(data).unwrap())
+            .unwrap()
+            .sum_scores();
         assert_eq!(actual, 2);
     }
 
@@ -222,7 +266,9 @@ mod tests {
 876....
 987....
 ";
-        let actual = TrailGraph::from_map(&Map::from_str(data).unwrap()).unwrap().sum_scores();
+        let actual = TrailGraph::from_map(&Map::from_str(data).unwrap())
+            .unwrap()
+            .sum_scores();
         assert_eq!(actual, 4);
     }
 
@@ -236,7 +282,9 @@ mod tests {
 ...9..2
 .....01
 ";
-        let actual = TrailGraph::from_map(&Map::from_str(data).unwrap()).unwrap().sum_scores();
+        let actual = TrailGraph::from_map(&Map::from_str(data).unwrap())
+            .unwrap()
+            .sum_scores();
         assert_eq!(actual, 3);
     }
 
