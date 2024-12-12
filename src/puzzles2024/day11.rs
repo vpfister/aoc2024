@@ -79,9 +79,11 @@ impl Evolution {
     }
 
     fn count_stones(&mut self, stones: Vec<u64>, blinks: u32) -> u64 {
-        stones.into_iter().map(|stone| self.count_stone(stone, blinks)).sum()
+        stones
+            .into_iter()
+            .map(|stone| self.count_stone(stone, blinks))
+            .sum()
     }
-
 }
 
 //=====================================================
@@ -99,7 +101,7 @@ mod tests {
 
     #[rstest]
     fn test_part2(data: String) {
-        assert_eq!(solve2(data.as_str()).unwrap(), 0);
+        assert_eq!(solve2(data.as_str()).unwrap(), 226596360258785);
     }
 
     //============================================================= iternal
@@ -132,7 +134,12 @@ mod tests {
     #[case::from_0_depth_7(0, 7, 14, 23)]
     #[case::from_0_depth_8(0, 8, 16, 31)]
     #[case::from_0_depth_9(0, 9, 20, 40)]
-    fn test_evolution_count(#[case] stone: u64, #[case] blinks: u32, #[case] expected: u64, #[case] expected_calls: u32) {
+    fn test_evolution_count(
+        #[case] stone: u64,
+        #[case] blinks: u32,
+        #[case] expected: u64,
+        #[case] expected_calls: u32,
+    ) {
         let mut evolution = Evolution::new();
         assert_eq!(evolution.count_stone(stone, blinks), expected);
         assert_eq!(evolution.call_counter, expected_calls);
