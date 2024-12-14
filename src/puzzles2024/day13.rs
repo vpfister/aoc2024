@@ -170,7 +170,7 @@ mod tests {
 
     #[rstest]
     fn test_part2(data: String) {
-        assert_eq!(solve2(data.as_str()).unwrap(), 0);
+        assert_eq!(solve2(data.as_str()).unwrap(), 875318608908);
     }
 
     //============================================================= iternal
