@@ -6,6 +6,7 @@ edition = "2021"
 [dependencies]
 anyhow = "1.0.93"
 clap = { version = "4.5.21", features = ["derive"] }
+derive-new = "0.7.0"
 env_logger = { version = "0.11.5", default-features = false, features = ["auto-color", "color"] }
 itertools = "0.13.0"
 log = "0.4.22"
