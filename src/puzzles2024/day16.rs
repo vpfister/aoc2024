@@ -73,9 +73,8 @@ struct Path {
 
 struct ReversePath<'a> {
     locations: BTreeSet<usize>,
-    paths: &'a BTreeMap::<NodeKey, Path>
+    paths: &'a BTreeMap<NodeKey, Path>,
 }
-
 
 // ========================================
 //   implementations
@@ -131,13 +130,13 @@ impl Grid {
             Direction::E => self.move_loc_col(loc, 1),
             Direction::W => self.move_loc_col(loc, -1),
         }
-            .and_then(|new_loc| {
-                if self.walls.contains(&new_loc) {
-                    None
-                } else {
-                    Some(new_loc)
-                }
-            })
+        .and_then(|new_loc| {
+            if self.walls.contains(&new_loc) {
+                None
+            } else {
+                Some(new_loc)
+            }
+        })
     }
 
     fn move_loc_row(&self, loc: usize, delta: i32) -> Option<usize> {
@@ -184,7 +183,8 @@ impl Graph {
     }
 
     fn find_shortest_path_length(&self, start: &Node, end: &Node) -> Option<u32> {
-        self.find_shortest_path(start, end).and_then(|(_, length)| Some(length))
+        self.find_shortest_path(start, end)
+            .and_then(|(_, length)| Some(length))
     }
 
     fn get_shortest_path_locations(&self, start: &Node, end: &Node) -> Option<BTreeSet<usize>> {
@@ -195,7 +195,11 @@ impl Graph {
     }
 
     /// find the shortest weighted path using dijkstra algorithm
-    fn find_shortest_path(&self, start: &Node, end: &Node) -> Option<(BTreeMap<NodeKey, Path>, u32)> {
+    fn find_shortest_path(
+        &self,
+        start: &Node,
+        end: &Node,
+    ) -> Option<(BTreeMap<NodeKey, Path>, u32)> {
         let mut distances = BTreeMap::<NodeKey, Path>::new();
         let mut heap = BinaryHeap::<NodeDistance>::new();
         distances.insert(start.key.clone(), Path::new(0));
@@ -259,7 +263,9 @@ impl NodeDistance {
 /// implementing Ord in "reverse" is needed to use the min-heap as a "max"-heap
 impl Ord for NodeDistance {
     fn cmp(&self, other: &Self) -> Ordering {
-        other.distance.cmp(&self.distance)
+        other
+            .distance
+            .cmp(&self.distance)
             .then_with(|| self.key.loc.cmp(&other.key.loc))
             .then_with(|| self.key.dir.cmp(&other.key.dir))
     }
@@ -292,7 +298,7 @@ impl Path {
         }
     }
 
-    fn add_previous(&mut self, key: NodeKey) -> bool{
+    fn add_previous(&mut self, key: NodeKey) -> bool {
         self.previous_nodes.insert(key)
     }
 
@@ -310,17 +316,15 @@ impl Default for Path {
 }
 
 impl<'a> ReversePath<'a> {
-    fn new(paths: &'a BTreeMap::<NodeKey, Path>) -> ReversePath<'a> {
+    fn new(paths: &'a BTreeMap<NodeKey, Path>) -> ReversePath<'a> {
         ReversePath {
             locations: Default::default(),
-            paths
+            paths,
         }
     }
 
     fn collect_locations(&mut self, key: &NodeKey) {
-        let end_keys = BTreeSet::from_iter(
-          self.paths.keys().filter(|k| k.loc == key.loc).cloned()
-        );
+        let end_keys = BTreeSet::from_iter(self.paths.keys().filter(|k| k.loc == key.loc).cloned());
         self._recurse_locations(&end_keys);
     }
 
@@ -332,7 +336,6 @@ impl<'a> ReversePath<'a> {
             }
         }
     }
-
 }
 
 const ROTATION_COST: u32 = 1000;

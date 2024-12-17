@@ -61,6 +61,7 @@ fn parse_warehouse(s: &str) -> Result<(Warehouse, usize)> {
     Ok((warehouse, robot.unwrap()))
 }
 
+#[allow(dead_code)]
 fn parse_warehouse2(s: &str) -> Result<(Warehouse2, usize)> {
     let lines = s.lines().take_while(|line| line.starts_with('#'));
     let cols = lines.clone().map(|line| line.trim().len()).next().unwrap();
@@ -115,6 +116,8 @@ struct Warehouse {
 }
 
 impl Warehouse {
+    #[allow(dead_code)]
+
     fn to_str(&self, robot: usize) -> String {
         let mut chars: Vec<char> = Vec::from_iter(repeat_n('.', self.size));
         for loc in &self.walls {
@@ -244,9 +247,8 @@ impl Warehouse2 {
             let new_loc = Warehouse2::loc_from(w, *loc);
             vec![new_loc, new_loc + 1]
         }));
-        let crates: BTreeSet<usize> = BTreeSet::from_iter(w.crates.iter().map(|loc| {
-            Warehouse2::loc_from(w, *loc)
-        }));
+        let crates: BTreeSet<usize> =
+            BTreeSet::from_iter(w.crates.iter().map(|loc| Warehouse2::loc_from(w, *loc)));
         Warehouse2 {
             cols,
             size,
@@ -259,6 +261,8 @@ impl Warehouse2 {
         let (r, c) = w.coord(loc);
         r * w.cols * 2 + 2 * c
     }
+
+    #[allow(dead_code)]
 
     fn to_str(&self, robot: usize) -> String {
         let mut chars: Vec<char> = Vec::from_iter(repeat_n('.', self.size));
@@ -288,8 +292,7 @@ impl Warehouse2 {
 
     fn move_if_possible(&mut self, loc: usize, mv: &Move) -> Option<usize> {
         let backup_crates = self.crates.clone();
-        let try_to_move =
-        if self.crates.contains(&loc) {
+        let try_to_move = if self.crates.contains(&loc) {
             self.move_crate_if_possible(loc, mv)
         } else {
             self.move_robot_if_possible(loc, mv)
@@ -328,7 +331,6 @@ impl Warehouse2 {
                             }
                         }
                     }
-
                 }
                 Move::Right => {
                     if self.crates.contains(&(next_loc + 1)) {
@@ -367,7 +369,7 @@ impl Warehouse2 {
                             return None;
                         }
                     } else if self.crates.contains(&(next_loc - 1)) {
-                        if !self.move_crate_if_possible(next_loc -1, mv).is_some() {
+                        if !self.move_crate_if_possible(next_loc - 1, mv).is_some() {
                             // println!("move: {mv:?} for loc={loc}, next_loc={next_loc}: impossible - 1");
                             return None;
                         }
