@@ -61,6 +61,7 @@ fn parse_warehouse(s: &str) -> Result<(Warehouse, usize)> {
     Ok((warehouse, robot.unwrap()))
 }
 
+#[allow(dead_code)]
 fn parse_warehouse2(s: &str) -> Result<(Warehouse2, usize)> {
     let lines = s.lines().take_while(|line| line.starts_with('#'));
     let cols = lines.clone().map(|line| line.trim().len()).next().unwrap();
@@ -115,6 +116,8 @@ struct Warehouse {
 }
 
 impl Warehouse {
+    #[allow(dead_code)]
+
     fn to_str(&self, robot: usize) -> String {
         let mut chars: Vec<char> = Vec::from_iter(repeat_n('.', self.size));
         for loc in &self.walls {
@@ -258,6 +261,8 @@ impl Warehouse2 {
         let (r, c) = w.coord(loc);
         r * w.cols * 2 + 2 * c
     }
+
+    #[allow(dead_code)]
 
     fn to_str(&self, robot: usize) -> String {
         let mut chars: Vec<char> = Vec::from_iter(repeat_n('.', self.size));

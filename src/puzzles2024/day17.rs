@@ -1,4 +1,4 @@
-use anyhow::{anyhow, Result};
+use anyhow::{anyhow, Error, Result};
 use itertools::Itertools;
 use regex::Regex;
 
@@ -13,7 +13,6 @@ pub fn solve(data: &str) -> Result<String> {
 pub fn solve2(data: &str) -> Result<String> {
     let (_, _, prog_str) = parse_data(data)?;
     let input = parse_program_code(prog_str)?;
-    println!("expected: {:o}", 117440);
 
     let inverse = InverseProblem::new(&input);
     if let Some(result) = inverse.find_input(0, 0) {
@@ -120,20 +119,15 @@ impl State {
     }
 
     fn execute(&mut self, instruction: &Instruction) -> Result<()> {
-        // println!("[pc={}] execute {instruction:?}", self.pc);
         match instruction {
             Instruction::Adv(op) => {
-                let value = op.evaluate(self);
-                // println!("    {op:?} = {value}");
-                self.reg_a >>= value;
+                self.reg_a >>= op.evaluate(self);
             }
             Instruction::Bxl(value) => {
                 self.reg_b ^= value;
             }
             Instruction::Bst(op) => {
-                let value = op.evaluate(self);
-                // println!("    {op:?} = {value}");
-                self.reg_b = value % 8;
+                self.reg_b = op.evaluate(self) % 8;
             }
             Instruction::Jnz(index) => {
                 if self.reg_a > 0 {
@@ -145,19 +139,13 @@ impl State {
                 self.reg_b ^= self.reg_c;
             }
             Instruction::Out(op) => {
-                let value = op.evaluate(self);
-                // println!("    {op:?} = {value}");
-                self.output.push(value % 8);
+                self.output.push(op.evaluate(self) % 8);
             }
             Instruction::Bdv(op) => {
-                let value = op.evaluate(self);
-                // println!("    {op:?} = {value}");
-                self.reg_b = self.reg_a >> value;
+                self.reg_b = self.reg_a >> op.evaluate(self);
             }
             Instruction::Cdv(op) => {
-                let value = op.evaluate(self);
-                // println!("    {op:?} = {value}");
-                self.reg_c = self.reg_a >> value;
+                self.reg_c = self.reg_a >> op.evaluate(self);
             }
         }
         self.pc += 1;
@@ -168,15 +156,20 @@ impl State {
 impl Instruction {
     fn parse(opcode: u8, operand: u64) -> Result<Instruction> {
         match opcode {
-            0 => Ok(Instruction::Adv(Combo::from(u8::try_from(operand)?))),
             1 => Ok(Instruction::Bxl(operand.try_into()?)),
-            2 => Ok(Instruction::Bst(Combo::from(u8::try_from(operand)?))),
             3 => Ok(Instruction::Jnz(operand.try_into()?)),
             4 => Ok(Instruction::Bxc),
-            5 => Ok(Instruction::Out(Combo::from(u8::try_from(operand)?))),
-            6 => Ok(Instruction::Bdv(Combo::from(u8::try_from(operand)?))),
-            7 => Ok(Instruction::Cdv(Combo::from(u8::try_from(operand)?))),
-            _ => Err(anyhow!("invalid opcode: {opcode}")),
+            _ => {
+                let combo: Combo = operand.try_into()?;
+                match opcode {
+                    0 => Ok(Instruction::Adv(combo)),
+                    2 => Ok(Instruction::Bst(combo)),
+                    5 => Ok(Instruction::Out(combo)),
+                    6 => Ok(Instruction::Bdv(combo)),
+                    7 => Ok(Instruction::Cdv(combo)),
+                    _ => Err(anyhow!("invalid opcode: {opcode}")),
+                }
+            }
         }
     }
 }
@@ -192,17 +185,37 @@ impl Combo {
     }
 }
 
-impl From<u8> for Combo {
-    fn from(operand: u8) -> Self {
+impl TryFrom<u8> for Combo {
+    type Error = Error;
+
+    fn try_from(operand: u8) -> Result<Self> {
         match operand {
-            0..4 => Combo::Value(operand),
-            4 => Combo::RegA,
-            5 => Combo::RegB,
-            6 => Combo::RegC,
-            _ => unreachable!(), // todo: replace with a TryFrom and bubble up the error
+            0..4 => Ok(Combo::Value(operand)),
+            4 => Ok(Combo::RegA),
+            5 => Ok(Combo::RegB),
+            6 => Ok(Combo::RegC),
+            _ => Err(anyhow!("invalid combo operand: {operand}")),
         }
     }
 }
+
+impl TryFrom<u64> for Combo {
+    type Error = Error;
+
+    fn try_from(operand: u64) -> Result<Self> {
+        match operand {
+            0..4 => {
+                let operand: u8 = operand.try_into()?;
+                Ok(Combo::Value(operand))
+            }
+            4 => Ok(Combo::RegA),
+            5 => Ok(Combo::RegB),
+            6 => Ok(Combo::RegC),
+            _ => Err(anyhow!("invalid combo operand: {operand}")),
+        }
+    }
+}
+
 fn parse_data(s: &str) -> Result<(State, Vec<Instruction>, String)> {
     let re = Regex::new(
         r"Register A: (?<A>\d+)\nRegister B: (?<B>\d+)\nRegister C: (?<C>\d+)\n\nProgram: (?<prog>(?:\d+,)*\d+)",
