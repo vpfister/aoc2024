@@ -35,7 +35,7 @@ struct Grid {
 
 struct Graph {
     nodes: BTreeMap<NodeKey, Node>,
-    distances: BTreeSet<NodeDistance>,
+    // distances: BTreeSet<NodeDistance>,
 }
 
 #[derive(PartialEq, Eq, Clone, Copy, PartialOrd, Ord, Debug)]
@@ -47,7 +47,7 @@ struct NodeKey {
 #[derive(PartialEq, Eq)]
 struct Node {
     key: NodeKey,
-    distance: u32,
+    // distance: u32,
     neighbours: BTreeMap<NodeKey, u32>,
 }
 
@@ -167,7 +167,6 @@ impl Graph {
     fn new() -> Graph {
         Graph {
             nodes: Default::default(),
-            distances: Default::default(),
         }
     }
 
@@ -175,14 +174,8 @@ impl Graph {
         let key = NodeKey::new(loc, dir);
         let node = Node {
             key: key.clone(),
-            distance: u32::MAX,
             neighbours: Default::default(),
         };
-        let distance = NodeDistance {
-            key: key.clone(),
-            distance: node.distance,
-        };
-        self.distances.insert(distance);
         self.nodes.entry(key).or_insert(node)
     }
 
