@@ -9,13 +9,18 @@ pub fn solve(data: &str) -> Result<i64> {
     let graph = grid.build_graph();
     let start = graph.get_node(grid.start, Direction::E).unwrap();
     let end = graph.get_node(grid.end, Direction::E).unwrap();
-    let length = graph.find_shortest_path(&start, &end).unwrap();
+    let length = graph.find_shortest_path_length(&start, &end).unwrap();
     Ok(length as i64)
 }
 
 #[allow(unused_variables)]
 pub fn solve2(data: &str) -> Result<i64> {
-    Ok(0_i64)
+    let grid = Grid::parse(&data);
+    let graph = grid.build_graph();
+    let start = graph.get_node(grid.start, Direction::E).unwrap();
+    let end = graph.get_node(grid.end, Direction::E).unwrap();
+    let locations = graph.get_shortest_path_locations(&start, &end).unwrap();
+    Ok(locations.len() as i64)
 }
 
 //=====================================================
@@ -59,6 +64,18 @@ enum Direction {
     E,
     W,
 }
+
+#[derive(Debug)]
+struct Path {
+    distance: u32,
+    previous_nodes: BTreeSet<NodeKey>,
+}
+
+struct ReversePath<'a> {
+    locations: BTreeSet<usize>,
+    paths: &'a BTreeMap::<NodeKey, Path>
+}
+
 
 // ========================================
 //   implementations
@@ -173,27 +190,52 @@ impl Graph {
         self.nodes.get(&NodeKey::new(loc, dir))
     }
 
+    fn find_shortest_path_length(&self, start: &Node, end: &Node) -> Option<u32> {
+        self.find_shortest_path(start, end).and_then(|(_, length)| Some(length))
+    }
+
+    fn get_shortest_path_locations(&self, start: &Node, end: &Node) -> Option<BTreeSet<usize>> {
+        let (paths, _) = self.find_shortest_path(start, end).unwrap();
+        let mut rev = ReversePath::new(&paths);
+        rev.collect_locations(&end.key);
+        Some(rev.locations)
+    }
+
     /// find the shortest weighted path using dijkstra algorithm
-    fn find_shortest_path(&self, start: &Node, end: &Node) -> Option<u32> {
-        let mut distances = BTreeMap::<NodeKey, u32>::new();
+    fn find_shortest_path(&self, start: &Node, end: &Node) -> Option<(BTreeMap<NodeKey, Path>, u32)> {
+        let mut distances = BTreeMap::<NodeKey, Path>::new();
         let mut heap = BinaryHeap::<NodeDistance>::new();
-        distances.insert(start.key.clone(), 0);
+        distances.insert(start.key.clone(), Path::new(0));
         heap.push(NodeDistance::new(&start.key, 0));
 
         while let Some(NodeDistance { key, distance }) = heap.pop() {
             if key.loc == end.key.loc {
-                return Some(distance);
+                assert!(distances.contains_key(&key));
+                return Some((distances, distance));
             }
-            if &distance > distances.get(&key).unwrap() {
+            if distance > distances.get(&key).unwrap().distance {
                 continue;
             }
             let current = self.nodes.get(&key).unwrap();
             for (neighbour_key, cost) in &current.neighbours {
                 let new_node = NodeDistance::new(neighbour_key, distance + cost);
-                if &new_node.distance < distances.get(neighbour_key).unwrap_or(&u32::MAX) {
-                    distances.insert(*neighbour_key, new_node.distance);
-                    heap.push(new_node);
-                }
+
+                let k = neighbour_key.clone();
+                distances
+                    .entry(k)
+                    .and_modify(|path| {
+                        if new_node.distance < path.distance {
+                            path.set_to(new_node.distance, key);
+                            heap.push(new_node);
+                        } else if new_node.distance == path.distance {
+                            path.add_previous(key);
+                            heap.push(new_node);
+                        }
+                    })
+                    .or_insert_with(|| {
+                        heap.push(new_node);
+                        Path::new_with_previous(new_node.distance, key)
+                    });
             }
         }
         None
@@ -242,6 +284,64 @@ impl Direction {
     }
 }
 
+impl Path {
+    fn new(distance: u32) -> Path {
+        Path {
+            distance,
+            previous_nodes: Default::default(),
+        }
+    }
+
+    fn new_with_previous(distance: u32, previous: NodeKey) -> Path {
+        Path {
+            distance,
+            previous_nodes: BTreeSet::from([previous]),
+        }
+    }
+
+    fn add_previous(&mut self, key: NodeKey) -> bool{
+        self.previous_nodes.insert(key)
+    }
+
+    fn set_to(&mut self, distance: u32, previous: NodeKey) {
+        self.distance = distance;
+        self.previous_nodes.clear();
+        self.previous_nodes.insert(previous);
+    }
+}
+
+impl Default for Path {
+    fn default() -> Self {
+        Path::new(u32::MAX)
+    }
+}
+
+impl<'a> ReversePath<'a> {
+    fn new(paths: &'a BTreeMap::<NodeKey, Path>) -> ReversePath<'a> {
+        ReversePath {
+            locations: Default::default(),
+            paths
+        }
+    }
+
+    fn collect_locations(&mut self, key: &NodeKey) {
+        let end_keys = BTreeSet::from_iter(
+          self.paths.keys().filter(|k| k.loc == key.loc).cloned()
+        );
+        self._recurse_locations(&end_keys);
+    }
+
+    fn _recurse_locations(&mut self, keys: &BTreeSet<NodeKey>) {
+        for key in keys {
+            if let Some(path) = self.paths.get(&key) {
+                self.locations.insert(key.loc);
+                self._recurse_locations(&path.previous_nodes);
+            }
+        }
+    }
+
+}
+
 const ROTATION_COST: u32 = 1000;
 const MOVEMENT_COST: u32 = 1;
 
@@ -252,18 +352,23 @@ mod tests {
     use std::fs;
 
     #[rstest]
-    fn test_1_1(data1: String) {
+    fn test_part1_1(data1: String) {
         assert_eq!(solve(&data1).unwrap(), 7036);
     }
 
     #[rstest]
-    fn test_1_2(data2: String) {
+    fn test_part1_2(data2: String) {
         assert_eq!(solve(&data2).unwrap(), 11048);
     }
 
     #[rstest]
-    fn test_part2(data1: String) {
-        assert_eq!(solve2(data1.as_str()).unwrap(), 0);
+    fn test_part2_1(data1: String) {
+        assert_eq!(solve2(data1.as_str()).unwrap(), 45);
+    }
+
+    #[rstest]
+    fn test_part2_2(data2: String) {
+        assert_eq!(solve2(data2.as_str()).unwrap(), 64);
     }
 
     //============================================================= iternal
