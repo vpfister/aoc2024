@@ -244,9 +244,8 @@ impl Warehouse2 {
             let new_loc = Warehouse2::loc_from(w, *loc);
             vec![new_loc, new_loc + 1]
         }));
-        let crates: BTreeSet<usize> = BTreeSet::from_iter(w.crates.iter().map(|loc| {
-            Warehouse2::loc_from(w, *loc)
-        }));
+        let crates: BTreeSet<usize> =
+            BTreeSet::from_iter(w.crates.iter().map(|loc| Warehouse2::loc_from(w, *loc)));
         Warehouse2 {
             cols,
             size,
@@ -288,8 +287,7 @@ impl Warehouse2 {
 
     fn move_if_possible(&mut self, loc: usize, mv: &Move) -> Option<usize> {
         let backup_crates = self.crates.clone();
-        let try_to_move =
-        if self.crates.contains(&loc) {
+        let try_to_move = if self.crates.contains(&loc) {
             self.move_crate_if_possible(loc, mv)
         } else {
             self.move_robot_if_possible(loc, mv)
@@ -328,7 +326,6 @@ impl Warehouse2 {
                             }
                         }
                     }
-
                 }
                 Move::Right => {
                     if self.crates.contains(&(next_loc + 1)) {
@@ -367,7 +364,7 @@ impl Warehouse2 {
                             return None;
                         }
                     } else if self.crates.contains(&(next_loc - 1)) {
-                        if !self.move_crate_if_possible(next_loc -1, mv).is_some() {
+                        if !self.move_crate_if_possible(next_loc - 1, mv).is_some() {
                             // println!("move: {mv:?} for loc={loc}, next_loc={next_loc}: impossible - 1");
                             return None;
                         }
