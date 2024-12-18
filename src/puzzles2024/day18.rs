@@ -103,7 +103,7 @@ impl Memory {
             corrupted.insert(*loc);
             if !locs_in_previous_path.contains(&loc) {
                 // locs not in the previous path cannot be blocking, skip them
-                continue
+                continue;
             }
             // find the shortest path
             let graph = self.build_graph(&corrupted);
