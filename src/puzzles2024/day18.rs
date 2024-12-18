@@ -1,8 +1,8 @@
 use anyhow::{anyhow, Error, Result};
+use itertools::Itertools;
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet, BinaryHeap};
 use std::str::FromStr;
-
 //===================================================== public
 
 #[allow(unused_variables)]
@@ -12,7 +12,11 @@ pub fn solve(data: &str) -> Result<String> {
 
 #[allow(unused_variables)]
 pub fn solve2(data: &str) -> Result<String> {
-    Ok("".to_string())
+    let memory = data.parse::<Memory>()?;
+    memory
+        .find_blocking_corruption()
+        .ok_or(anyhow!("no result found"))
+        .and_then(|(x, y)| Ok(format!("{x},{y}")))
 }
 
 //===================================================== definitions
@@ -23,6 +27,7 @@ fn solve_for_step(data: &str, step: usize) -> Result<usize> {
     graph
         .shortest_path(0, memory.size - 1)
         .ok_or(anyhow!("no result found"))
+        .and_then(|path| Ok(path.distance))
 }
 
 struct Memory {
@@ -35,19 +40,28 @@ struct Graph {
     edges: BTreeMap<usize, BTreeSet<usize>>,
 }
 
-#[derive(Copy, Clone, Eq, PartialEq, Debug)]
-struct NodeState {
-    loc: usize,
-    dist: usize,
+#[derive(Clone, Eq, PartialEq, Debug)]
+struct Path {
+    locations: Vec<usize>,
+    distance: usize,
 }
 
 //===================================================== implementations
 
 impl Memory {
     fn build_graph_at(&self, num_steps: usize) -> Graph {
-        let mut edges: BTreeMap<usize, BTreeSet<usize>> = BTreeMap::new();
+        let corrupted = self.corrupted_at(num_steps);
+        self.build_graph(&corrupted)
+    }
+
+    fn corrupted_at(&self, num_steps: usize) -> BTreeSet<usize> {
         let corrupted: BTreeSet<usize> =
             BTreeSet::from_iter(self.corrupted.iter().cloned().take(num_steps));
+        corrupted
+    }
+
+    fn build_graph(&self, corrupted: &BTreeSet<usize>) -> Graph {
+        let mut edges: BTreeMap<usize, BTreeSet<usize>> = BTreeMap::new();
         for loc in 0..self.size {
             if corrupted.contains(&loc) {
                 continue;
@@ -78,6 +92,46 @@ impl Memory {
         } else {
             None
         }
+    }
+
+    fn find_blocking_corruption(&self) -> Option<(usize, usize)> {
+        let mut corrupted = BTreeSet::<usize>::new();
+        let mut locs_in_previous_path = BTreeSet::<usize>::from([self.corrupted[0]]);
+
+        // add memory corruptions
+        for loc in &self.corrupted {
+            corrupted.insert(*loc);
+            if !locs_in_previous_path.contains(&loc) {
+                // locs not in the previous path cannot be blocking, skip them
+                continue
+            }
+            // find the shortest path
+            let graph = self.build_graph(&corrupted);
+            if let Some(path) = graph.shortest_path(0, self.size - 1) {
+                locs_in_previous_path = BTreeSet::from_iter((&path.locations).iter().cloned());
+            } else {
+                // if none was found, we have the blocking point: return it
+                let x = loc % self.x_max;
+                let y = loc / self.x_max;
+                return Some((x, y));
+            }
+        }
+        None
+    }
+
+    #[allow(dead_code)]
+    fn to_string_at(&self, num_steps: usize) -> String {
+        let corrupted = self.corrupted_at(num_steps);
+        self.to_string_for(&corrupted)
+    }
+
+    fn to_string_for(&self, corrupted: &BTreeSet<usize>) -> String {
+        (0..self.size)
+            .map(|i| if corrupted.contains(&i) { '#' } else { '.' })
+            .chunks(self.x_max)
+            .into_iter()
+            .map(|mut chars| chars.join(""))
+            .join("\n")
     }
 }
 impl FromStr for Memory {
@@ -114,58 +168,75 @@ impl FromStr for Memory {
 }
 
 impl Graph {
-    fn shortest_path(self, start: usize, end: usize) -> Option<usize> {
-        let mut heap = BinaryHeap::<NodeState>::new();
+    fn shortest_path(self, start: usize, end: usize) -> Option<Path> {
+        let mut heap = BinaryHeap::<Path>::new();
         let mut dist = BTreeMap::<usize, usize>::new();
-        heap.push(NodeState::new(start, 0));
+        heap.push(Path::new(start));
         while let Some(node) = heap.pop() {
-            if node.loc == end {
-                return Some(node.dist);
+            if node.loc() == end {
+                return Some(node);
             }
-            dist.entry(node.loc)
+            dist.entry(node.loc())
                 .and_modify(|d| {
-                    if node.dist < *d {
-                        for new_loc in self.edges.get(&node.loc).unwrap() {
-                            heap.push(NodeState::new(*new_loc, node.dist + 1));
+                    if node.distance < *d {
+                        for new_loc in self.edges.get(&node.loc()).unwrap() {
+                            let new_node = node.with_new(*new_loc, 1);
+                            heap.push(new_node);
                         }
-                        *d = node.dist;
+                        *d = node.distance;
                     }
                 })
                 .or_insert_with(|| {
-                    if let Some(edges) = self.edges.get(&node.loc) {
+                    if let Some(edges) = self.edges.get(&node.loc()) {
                         for new_loc in edges {
-                            heap.push(NodeState::new(*new_loc, node.dist + 1));
+                            let new_node = node.with_new(*new_loc, 1);
+                            heap.push(new_node);
                         }
                     }
-                    node.dist
+                    node.distance
                 });
         }
         None
     }
 }
 
-impl NodeState {
-    fn new(loc: usize, dist: usize) -> Self {
-        NodeState { loc, dist }
+impl Path {
+    fn new(loc: usize) -> Self {
+        Path {
+            locations: vec![loc],
+            distance: 0,
+        }
+    }
+
+    fn with_new(&self, new_loc: usize, dist_to_new: usize) -> Self {
+        let mut locations = self.locations.clone();
+        locations.push(new_loc);
+        Path {
+            locations,
+            distance: self.distance + dist_to_new,
+        }
+    }
+
+    fn loc(&self) -> usize {
+        self.locations[self.locations.len() - 1]
     }
 }
 /// implement a reverse ordering for NodePath, to turn the max-heap into a min-heap
-impl Ord for NodeState {
+impl Ord for Path {
     fn cmp(&self, other: &Self) -> Ordering {
         // note the inversion other <-> self here !!!
         other
-            .dist
-            .cmp(&self.dist)
-            .then_with(|| self.loc.cmp(&other.loc))
+            .distance
+            .cmp(&self.distance)
+            .then_with(|| self.loc().cmp(&other.loc()))
     }
 }
 
-impl PartialOrd for NodeState {
+impl PartialOrd for Path {
     fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
         Some(self.cmp(other))
     }
 }
-
 
 //===================================================== tests
 
@@ -182,7 +253,7 @@ mod tests {
 
     #[rstest]
     fn test_part2(data: String) {
-        assert_eq!(solve2(data.as_str()).unwrap(), "");
+        assert_eq!(solve2(data.as_str()).unwrap(), "6,1");
     }
 
     //============================================================= iternal
@@ -212,8 +283,15 @@ mod tests {
 
     #[rstest]
     fn test_shortest_path(graph: Graph) {
-        let actual = graph.shortest_path(0, 48).unwrap();
-        assert_eq!(actual, 22);
+        let path = graph.shortest_path(0, 48).unwrap();
+        assert_eq!(path.locations.len() - 1, 22);
+        assert_eq!(path.distance, 22);
+    }
+
+    #[rstest]
+    fn test_blocking_corruption(memory: Memory) {
+        let actual = memory.find_blocking_corruption().unwrap();
+        assert_eq!(actual, (6, 1));
     }
 
     //============================================================= fixtures
