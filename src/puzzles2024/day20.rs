@@ -2,14 +2,12 @@ use anyhow::{anyhow, Result};
 use itertools::Itertools;
 use std::collections::{BTreeMap, BTreeSet};
 
-#[allow(unused_variables)]
 pub fn solve(data: &str) -> Result<String> {
     let map = Map::from_str(data)?;
     let count = count_cheats_above(&map, 100)?;
     Ok(format!("{count}"))
 }
 
-#[allow(unused_variables)]
 pub fn solve2(data: &str) -> Result<String> {
     let map = Map::from_str(data)?;
     let count = count_cheats_above_part2(&map, 100, 20)?;
@@ -175,7 +173,7 @@ mod tests {
 
     #[rstest]
     fn test_part2(data: String) {
-        assert_eq!(solve2(data.as_str()).unwrap(), "");
+        assert_eq!(solve2(data.as_str()).unwrap(), "0");
     }
 
     //============================================================= iternal
