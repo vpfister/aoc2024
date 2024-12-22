@@ -141,19 +141,21 @@ fn count_cheats_above_part2(map: &Map, threshold: usize, length: usize) -> Resul
 
     let count = (0..n - 1)
         .flat_map(|ref i0| {
-            (i0 + 2..n).filter_map(|ref i1| {
-                let loc0 = path[*i0];
-                let loc1 = path[*i1];
-                let col_diff = (loc0 % map.cols).abs_diff(loc1 % map.cols);
-                let row_diff = (loc0 / map.cols).abs_diff(loc1 / map.cols);
-                let distance = col_diff + row_diff;
-                if distance <= length {
-                    if i1 - i0 > distance {
-                        return Some(*i1 - *i0 - distance)
+            (i0 + 2..n)
+                .filter_map(|ref i1| {
+                    let loc0 = path[*i0];
+                    let loc1 = path[*i1];
+                    let col_diff = (loc0 % map.cols).abs_diff(loc1 % map.cols);
+                    let row_diff = (loc0 / map.cols).abs_diff(loc1 / map.cols);
+                    let distance = col_diff + row_diff;
+                    if distance <= length {
+                        if i1 - i0 > distance {
+                            return Some(*i1 - *i0 - distance);
+                        }
                     }
-                }
-                None
-            }).collect::<Vec<_>>()
+                    None
+                })
+                .collect::<Vec<_>>()
         })
         .filter(|gain| *gain >= threshold)
         .count();
@@ -191,7 +193,12 @@ mod tests {
     #[rstest]
     #[case(22, 23, 24)]
     #[case(114, 115, 116)]
-    fn test_find_cheats(#[case] cheat_prev: usize, #[case] cheat_start: usize, #[case] cheat_end: usize, map: Map) {
+    fn test_find_cheats(
+        #[case] cheat_prev: usize,
+        #[case] cheat_start: usize,
+        #[case] cheat_end: usize,
+        map: Map,
+    ) {
         let cheats = map.find_cheats();
         assert!(cheats.contains(&(cheat_prev, cheat_start, cheat_end)));
     }
@@ -217,7 +224,10 @@ mod tests {
     #[case(2, 44)]
     fn test_count_cheats_above(#[case] threshold: usize, #[case] expected: usize, map: Map) {
         assert_eq!(count_cheats_above(&map, threshold).unwrap(), expected);
-        assert_eq!(count_cheats_above_part2(&map, threshold, 2).unwrap(), expected);
+        assert_eq!(
+            count_cheats_above_part2(&map, threshold, 2).unwrap(),
+            expected
+        );
     }
 
     #[rstest]
@@ -226,7 +236,10 @@ mod tests {
     #[case(72, 29)]
     #[case(70, 41)]
     fn test_count_cheats_above_part2(#[case] threshold: usize, #[case] expected: usize, map: Map) {
-        assert_eq!(count_cheats_above_part2(&map, threshold, 20).unwrap(), expected);
+        assert_eq!(
+            count_cheats_above_part2(&map, threshold, 20).unwrap(),
+            expected
+        );
     }
 
     //============================================================= fixtures
