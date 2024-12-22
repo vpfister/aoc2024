@@ -10,8 +10,10 @@ derive-new = "0.7.0"
 env_logger = { version = "0.11.5", default-features = false, features = ["auto-color", "color"] }
 itertools = "0.13.0"
 log = "0.4.22"
+memoize = { version = "0.4.2", features = ["full"] }
 ndarray = "0.16.1"
 num-traits = "0.2.19"
+phf = { version = "0.11.2", features = ["macros"] }
 regex = "1.11.1"
 sorted-vec = "0.8.5"
 
