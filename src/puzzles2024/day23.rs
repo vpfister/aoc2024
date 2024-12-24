@@ -1,11 +1,10 @@
 use anyhow::{anyhow, Error, Result};
-use itertools::Itertools;
+use itertools::{chain, Itertools};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::{Debug, Display, Formatter};
 use std::iter::once;
 use std::str::FromStr;
 
-#[allow(unused_variables)]
 pub fn solve(data: &str) -> Result<String> {
     let edges = read_data(&data).unwrap();
     let sub_graphs = find_subgraph_3(&edges);
@@ -16,10 +15,13 @@ pub fn solve(data: &str) -> Result<String> {
     Ok(format!("{result}"))
 }
 
-#[allow(unused_variables)]
 pub fn solve2(data: &str) -> Result<String> {
-    let result: u64 = 0;
-    Ok(format!("{result}"))
+    let edges = read_data(&data).unwrap();
+    let result = find_largest_subgraph(&edges)
+        .iter()
+        .map(|node| format!("{node}"))
+        .join(",");
+    Ok(result)
 }
 
 //=====================================================
@@ -91,7 +93,7 @@ fn read_data(s: &str) -> Result<Vec<Edge>> {
 }
 
 fn find_subgraph_3(edges: &Vec<Edge>) -> Vec<Vec<Node>> {
-    let mut nodes = build_graph(edges);
+    let nodes = build_graph(edges);
     let mut result = Vec::<Vec<Node>>::new();
 
     for (left_node, right_nodes) in nodes.iter() {
@@ -118,15 +120,29 @@ fn build_graph(edges: &Vec<Edge>) -> BTreeMap<Node, BTreeSet<Node>> {
     nodes
 }
 
+fn build_sym_graph(edges: &Vec<Edge>) -> BTreeMap<Node, BTreeSet<Node>> {
+    let mut nodes = build_graph(edges);
+    for (left, right_nodes) in nodes.clone() {
+        for right in right_nodes {
+            nodes
+                .entry(right.clone())
+                .and_modify(|neighbours| {
+                    neighbours.insert(left.clone());
+                })
+                .or_insert_with(|| BTreeSet::from([left.clone()]));
+        }
+    }
+    nodes
+}
+
 struct Graph {
     nodes: BTreeMap<Node, BTreeSet<Node>>,
 }
 
 impl Graph {
     fn from_edges(edges: &Vec<Edge>) -> Graph {
-        Graph {
-            nodes: build_graph(edges)
-        }
+        let nodes = build_sym_graph(edges);
+        Graph { nodes }
     }
 
     fn max_subgraph(&self) -> BTreeSet<Node> {
@@ -136,51 +152,57 @@ impl Graph {
         let x = BTreeSet::<Node>::new();
 
         self.bk2(r, p, x, &mut out);
-
-        out.into_iter().max_by(|a, b| a.len().cmp(&b.len())).unwrap()
+        out.into_iter()
+            .max_by(|a, b| a.len().cmp(&b.len()))
+            .unwrap()
     }
 
-    fn bk2(&self, r: BTreeSet<Node>, p: BTreeSet<Node>, x: BTreeSet<Node>, out: &mut Vec<BTreeSet<Node>>) {
-        if p.is_empty() && x.is_empty() {
-            out.push(r.clone());
-        }
-    }
-
-}
-
-
-fn find_largest_subgraph(edges: &Vec<Edge>) -> BTreeSet<Node> {
-    let mut nodes = build_graph(edges);
-    println!("nodes:\n{:?}\n", &nodes);
-
-    let mut results = Vec::<BTreeSet<Node>>::new();
-    let mut max_count: usize = 0;
-    for (left, rights) in nodes.iter() {
-        println!("nodes[{left}] = {rights:?} ");
-        // let mut buf = rights.iter().cloned().collect::<BTreeSet<_>>();
-        let mut buf = BTreeSet::<Node>::from([left.clone()]);
-        for right in rights.iter().rev() {
-            println!("  - buf = {buf:?} ");
-            if let Some(right_neighbours) = nodes.get(right) {
-                println!("    nodes[{right}] -> {right_neighbours:?}");
-                if right_neighbours.is_superset(rights) {
-                    // buf.retain(|node| right_neighbours.contains(node) || );
-                    buf.insert(right.clone());
-                    println!("    subset => buf -> {buf:?}");
-                }
-            } else {
-                buf.insert(right.clone());
-                println!("    '{right}' not in nodes, buf -> {buf:?}");
+    fn bk2(
+        &self,
+        r: BTreeSet<Node>,
+        p: BTreeSet<Node>,
+        x: BTreeSet<Node>,
+        out: &mut Vec<BTreeSet<Node>>,
+    ) {
+        if p.is_empty() {
+            if x.is_empty() {
+                out.push(r.clone());
+            }
+        } else {
+            let mut p = p.iter().cloned().collect::<BTreeSet<Node>>();
+            let mut x = x.iter().cloned().collect::<BTreeSet<Node>>();
+            let u = chain!(p.iter(), x.iter())
+                .rev()
+                .max_by(|a, b| self.neighbour_count(a).cmp(&self.neighbour_count(b)))
+                .unwrap();
+            let nu = self.nodes.get(&u).unwrap();
+            // need nodes_to_visit to be collected, because we will update p
+            let nodes_to_visit = p.difference(&nu).cloned().collect::<Vec<Node>>();
+            for v in nodes_to_visit {
+                let nv = self.nodes.get(&v).unwrap();
+                self.bk2(
+                    chain!(once(v), r.iter().cloned()).collect::<BTreeSet<Node>>(),
+                    p.intersection(nv).cloned().collect::<BTreeSet<Node>>(),
+                    x.intersection(nv).cloned().collect::<BTreeSet<Node>>(),
+                    out,
+                );
+                p.remove(&v);
+                x.insert(v);
             }
         }
-        buf.insert(left.clone());
-        max_count = max_count.max(buf.len());
-        results.push(buf);
     }
-    results = results.into_iter().filter(|r| r.len() == max_count).collect::<Vec<_>>();
-    println!("results:\n{:?}\n", results);
 
-    results.pop().unwrap()
+    fn neighbour_count(&self, a: &&Node) -> usize {
+        if let Some(neighbours) = self.nodes.get(a) {
+            neighbours.len()
+        } else {
+            0
+        }
+    }
+}
+
+fn find_largest_subgraph(edges: &Vec<Edge>) -> BTreeSet<Node> {
+    Graph::from_edges(edges).max_subgraph()
 }
 
 #[cfg(test)]
@@ -196,7 +218,7 @@ mod tests {
 
     #[rstest]
     fn test_part2(data: String) {
-        assert_eq!(solve2(data.as_str()).unwrap(), "0");
+        assert_eq!(solve2(data.as_str()).unwrap(), "co,de,ka,ta");
     }
 
     //============================================================= iternal
@@ -238,7 +260,11 @@ mod tests {
 
     #[rstest]
     #[case::single_3("ab-cd\nab-ef\ncd-ef", "ab-cd-ef")]
-    #[case::single_3("kh-tc\nka-co\ntb-ka\nwh-tc\nta-co\nde-co\ntc-td\nta-ka\nde-ta\nkh-ta\nco-tc\n", "co-de-ka-ta")]
+    #[case::algo_ex2("a1-a2\na1-a5\na2-a5\na2-a3\na5-a4\na3-a4\na4-a6", "a1-a2-a5")]
+    #[case::min_example(
+        "de-cg\nka-co\ntb-ka\nta-co\nde-co\ntc-td\nta-ka\nde-ta\nka-de\nkh-ta\nco-tc",
+        "co-de-ka-ta"
+    )]
     fn test_find_largest_subgraph(#[case] data: String, #[case] expected: String) {
         let edges = read_data(&data).unwrap();
         let expected = parse_node_set(expected.as_str()).unwrap();
@@ -247,7 +273,6 @@ mod tests {
     }
 
     #[rstest]
-    #[ignore]
     fn test_find_largest_subgraph_data(data: String) {
         let expected = "co-de-ka-ta";
         let edges = read_data(&data).unwrap();
